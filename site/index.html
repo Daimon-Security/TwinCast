@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TwinCast Radio Suite Pro — Automatización Radial Open Source</title>
+  <link rel="icon" type="image/svg+xml" href="twincast.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <div class="brand">
+        <img src="twincast.svg" alt="TwinCast" width="28" height="28" />
+        <span>TwinCast Radio Suite Pro</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#features">Características</a>
+        <a href="#downloads">Descargas</a>
+        <a href="#quickstart">Compilación</a>
+        <a href="#donate">Donativos</a>
+        <a href="https://github.com/Daimon-Security/TwinCast" target="_blank">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <img src="twincast.svg" alt="TwinCast Logo" />
+      <h1>TwinCast Radio Suite <span>Pro</span></h1>
+      <p>Plataforma profesional Open Source (MIT) de automatización radial, playout y continuidad broadcast 24/7 en C++23 y Qt 6 / QML.</p>
+      <div class="badges">
+        <span class="badge green">MIT Open Source</span>
+        <span class="badge purple">C++23 Audio Engine</span>
+        <span class="badge">Qt 6 / QML Desktop</span>
+        <span class="badge">RTP • Opus • SRT • RTMP • QPSK</span>
+        <span class="badge">SQLite WAL • PostgreSQL</span>
+      </div>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Daimon-Security/TwinCast/releases" target="_blank">Descargar Releases</a>
+        <a class="btn" href="https://github.com/Daimon-Security/TwinCast" target="_blank">Código Fuente en GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="container">
+      <h2>Arquitectura y Módulos</h2>
+      <p class="section-sub">Motor de audio tiempo real desacoplado de la interfaz gráfica para continuidad ininterrumpida 24/7.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Motor de Audio C++23</h3>
+          <p>Crossfade real de 2 decks (SEGUE), bus PFL/CUE independiente, medidores Peak/RMS dBFS, FFTW3 de 24 bandas y detección automática de silencio.</p>
+        </div>
+        <div class="card">
+          <h3>Automatización &amp; Relojes</h3>
+          <p>Cambio AUTO ↔ MANUAL sin cortar el audio al aire, Playlist Maker con 6 reglas de rotación activas y grilla horaria con validación de solapamientos.</p>
+        </div>
+        <div class="card">
+          <h3>Cartuchera &amp; Mezclador</h3>
+          <p>Cartuchera multi-banco con 8 voces polifónicas simultáneas (F1–F12), Decks auxiliares A/B y mezclador de 10 canales persistido en SQLite.</p>
+        </div>
+        <div class="card">
+          <h3>Enlaces &amp; Protocolos</h3>
+          <p>Conmutación CUE, SWAP TO AIR y Auto-Failover automático. Soporte para RTP + Opus, TCP PCM, SRT, RTMP/FFmpeg y demoduladores QPSK.</p>
+        </div>
+        <div class="card">
+          <h3>Grabación &amp; Comerciales</h3>
+          <p>Grabación directa del bus AIR en WAV y MP3 (LAME). Módulo publicitario con Proof of Play verificable en base de datos.</p>
+        </div>
+        <div class="card">
+          <h3>Seguridad RBAC &amp; API</h3>
+          <p>Command Gateway REST + WebSocket en tiempo real, tokens SHA-256 con revocación, Shared Folder Control con idempotencia y PluginManager.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="downloads">
+    <div class="container">
+      <h2>Instaladores y Paquetes Multiplataforma</h2>
+      <p class="section-sub">Compilados automáticamente mediante GitHub Actions para Windows, Linux y macOS.</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>Windows 10 / 11 (x64)</h3>
+          <p>Backend WASAPI nativo. Disponible como instalador <code>TwinCast-Setup.exe</code> (NSIS) y <code>TwinCast-Windows-x64.zip</code> portable.</p>
+        </div>
+        <div class="card">
+          <h3>Linux (x64)</h3>
+          <p>Backend PulseAudio / RealtimePCM. Disponible como <code>TwinCast.deb</code>, <code>TwinCast.AppImage</code> y <code>TwinCast-Linux-x64.zip</code>.</p>
+        </div>
+        <div class="card">
+          <h3>macOS (ARM64 &amp; x64)</h3>
+          <p>Backend CoreAudio nativo. Disponible como <code>TwinCast-macOS-ARM64.dmg</code>, <code>TwinCast-macOS-x64.dmg</code> y ZIPs portables.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart">
+    <div class="container">
+      <h2>Compilación Rápida</h2>
+      <p class="section-sub">Compila el motor C++23, la aplicación Qt 6 / QML y ejecuta las 8 suites de pruebas automatizadas.</p>
+      <pre><code>git clone https://github.com/Daimon-Security/TwinCast.git
+cd TwinCast
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure</code></pre>
+    </div>
+  </section>
+
+  <section id="donate">
+    <div class="container">
+      <h2>Apoya el Proyecto</h2>
+      <p class="section-sub">TwinCast Radio Suite Pro es software libre bajo licencia MIT. Si es útil para tu emisora, puedes apoyar su desarrollo:</p>
+      <div class="wallet-row">
+        <strong>PayPal</strong>
+        <a class="wallet-addr" href="https://paypal.me/xtrematelco" target="_blank">https://paypal.me/xtrematelco</a>
+      </div>
+      <div class="wallet-row">
+        <strong>Ethereum (ETH / EVM)</strong>
+        <span class="wallet-addr" id="ethAddr">0xa6675ae84224b28dbcc7ec1cff65fab497b7a360</span>
+        <button class="btn" onclick="copyText('ethAddr', this)">Copiar</button>
+      </div>
+      <div class="wallet-row">
+        <strong>Solana (SOL)</strong>
+        <span class="wallet-addr" id="solAddr">BAf6qx9wf9Qsx8rqb2tgfxwLB8SpUPtBN6W9NJstTEeq</span>
+        <button class="btn" onclick="copyText('solAddr', this)">Copiar</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>TwinCast Radio Suite Pro &copy; 2026 &mdash; Licencia MIT &mdash; <a href="https://github.com/Daimon-Security/TwinCast">github.com/Daimon-Security/TwinCast</a></p>
+  </footer>
+
+  <script>
+    function copyText(id, btn) {
+      const txt = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(txt).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "Copiado";
+        setTimeout(() => btn.textContent = orig, 1500);
+      });
+    }
+  </script>
+</body>
+</html>
