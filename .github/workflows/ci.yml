@@ -1,0 +1,95 @@
+name: TwinCast CI
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  linux-ci:
+    name: Linux x64 (Engine + Qt 6 + 8 Test Suites)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+            libsndfile1-dev libmpg123-dev libfftw3-dev libsqlite3-dev \
+            libssl-dev libmp3lame-dev libpulse-dev libopus-dev \
+            libsrt-openssl-dev libavformat-dev libavcodec-dev libswresample-dev \
+            qt6-base-dev qt6-declarative-dev qt6-websockets-dev
+
+      - name: Configure CMake
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
+
+      - name: Build Engine, Desktop Qt & Tests
+        run: cmake --build build --parallel
+
+      - name: Run All C++ Test Suites (CTest)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Verify Desktop & Engine Binaries
+        run: |
+          test -x build/twincast-engine
+          test -x build/desktop-qt/twincast-desktop
+          ldd build/desktop-qt/twincast-desktop
+
+      - name: Upload Linux Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: twincast-linux-ci
+          path: |
+            build/twincast-engine
+            build/desktop-qt/twincast-desktop
+
+  windows-ci:
+    name: Windows x64 (MSVC + Qt 6)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.2'
+          modules: 'qtwebsockets'
+
+      - name: Install vcpkg audio/codec dependencies
+        run: |
+          vcpkg install libsndfile:x64-windows mpg123:x64-windows fftw3:x64-windows sqlite3:x64-windows openssl:x64-windows opus:x64-windows mp3lame:x64-windows libsrt:x64-windows ffmpeg:x64-windows
+
+      - name: Configure CMake
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=OFF
+
+      - name: Build Release
+        run: cmake --build build --config Release --parallel
+
+  macos-ci:
+    name: macOS (Clang + Qt 6 + CoreAudio)
+    strategy:
+      matrix:
+        os: [ macos-14, macos-13 ]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Homebrew dependencies
+        run: brew install cmake ninja pkg-config libsndfile mpg123 fftw sqlite openssl opus lame srt ffmpeg
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.2'
+          modules: 'qtwebsockets'
+
+      - name: Configure & Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure

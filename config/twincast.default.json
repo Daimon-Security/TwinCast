@@ -1,0 +1,14 @@
+{
+  "port": 8080,
+  "database_path": "data/twincast.db",
+  "media_dir": "data/media",
+  "recordings_dir": "data/recordings",
+  "shared_control_dir": "shared_control/TwinCast/Control",
+  "require_auth": false,
+  "audio": {
+    "sample_rate": 44100,
+    "frames_per_buffer": 512,
+    "silence_threshold_db": -54.0,
+    "silence_timeout_ms": 5000
+  }
+}

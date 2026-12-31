@@ -1,0 +1,29 @@
+:root {
+  --bg-app: #090B10;
+  --bg-topbar: #10131B;
+  --bg-sidebar: #0D1018;
+  --bg-panel: #141824;
+  --bg-panel-raised: #1A2030;
+  --bg-row: #111621;
+  --bg-row-alt: #151B28;
+  --border-subtle: #293044;
+  --border-strong: #37415B;
+
+  --text-primary: #F1F3F8;
+  --text-secondary: #A0A9BA;
+  --text-muted: #6F7A8E;
+
+  --accent-purple: #8B5CF6;
+  --accent-violet: #A78BFA;
+  --accent-cyan: #22D3EE;
+
+  --status-green: #22C55E;
+  --status-red: #EF4444;
+  --status-amber: #F59E0B;
+  --status-blue: #3B82F6;
+
+  --radius-panel: 7px;
+  --radius-btn: 5px;
+  --font-sans: "Inter", "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}

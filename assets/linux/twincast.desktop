@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TwinCast Radio Suite Pro
+GenericName=Broadcast Automation Console
+Comment=Professional 24/7 Radio Automation & Playout Suite
+Exec=twincast-desktop
+Icon=twincast
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=twincast-desktop

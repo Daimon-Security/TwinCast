@@ -1,0 +1,31 @@
+# Internal specification & prompt files (not public)
+promp.md
+uxui.md
+instrucciones.md
+final.md
+maquetacion.png
+
+# Build outputs & runtime data
+build/
+data/
+shared_control/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.o
+*.a
+*.so
+*.exe
+*.app
+*.dmg
+*.deb
+*.AppImage
+*.zip
+
+# Certificates & secrets (never commit)
+*.pfx
+*.p12
+*.key
+*.pem
+*.crt

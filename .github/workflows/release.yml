@@ -1,0 +1,168 @@
+name: TwinCast Multi-Platform Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x64 (Setup.exe + Portable ZIP)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6 & NSIS
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.2'
+          modules: 'qtwebsockets'
+
+      - name: Install vcpkg dependencies
+        run: |
+          vcpkg install libsndfile:x64-windows mpg123:x64-windows fftw3:x64-windows sqlite3:x64-windows openssl:x64-windows opus:x64-windows mp3lame:x64-windows libsrt:x64-windows ffmpeg:x64-windows
+
+      - name: Build Release
+        run: |
+          cmake -B build -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=OFF
+          cmake --build build --config Release --parallel
+
+      - name: Stage & Deploy Qt Dependencies
+        run: |
+          mkdir dist_win
+          copy build\Release\twincast-engine.exe dist_win\
+          copy build\desktop-qt\Release\twincast-desktop.exe dist_win\
+          xcopy /E /I ui dist_win\ui
+          xcopy /E /I plugins dist_win\plugins
+          xcopy /E /I config dist_win\config
+          windeployqt --qmldir desktop-qt\qml dist_win\twincast-desktop.exe
+          test -f dist_win\twincast-desktop.exe
+          test -f dist_win\twincast-engine.exe
+
+      - name: Build Portable ZIP & NSIS Installer
+        run: |
+          Compress-Archive -Path dist_win\* -DestinationPath TwinCast-Windows-x64.zip
+          xcopy /E /I dist_win assets\installer\dist_win
+          makensis assets\installer\twincast.nsi
+          move assets\installer\TwinCast-Setup.exe .
+          Get-FileHash TwinCast-Setup.exe, TwinCast-Windows-x64.zip -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: |
+            TwinCast-Setup.exe
+            TwinCast-Windows-x64.zip
+
+  build-linux:
+    name: Linux x64 (AppImage + .deb + Portable ZIP)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config dpkg-dev fuse \
+            libsndfile1-dev libmpg123-dev libfftw3-dev libsqlite3-dev \
+            libssl-dev libmp3lame-dev libpulse-dev libopus-dev \
+            libsrt-openssl-dev libavformat-dev libavcodec-dev libswresample-dev \
+            qt6-base-dev qt6-declarative-dev qt6-websockets-dev
+
+      - name: Build & Test
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+
+      - name: Package .deb, Portable ZIP & AppImage
+        run: |
+          mkdir -p pkg/usr/bin pkg/usr/share/applications pkg/usr/share/icons/hicolor/256x256/apps pkg/usr/share/twincast pkg/DEBIAN
+          cp build/twincast-engine build/desktop-qt/twincast-desktop pkg/usr/bin/
+          cp assets/linux/twincast.desktop pkg/usr/share/applications/
+          cp assets/icons/twincast-256.png pkg/usr/share/icons/hicolor/256x256/apps/twincast.png
+          cp -r ui plugins config pkg/usr/share/twincast/
+          printf "Package: twincast-radio-suite-pro\nVersion: 4.2.0\nSection: sound\nPriority: optional\nArchitecture: amd64\nMaintainer: TwinCast <dev@twincast.local>\nDescription: TwinCast Radio Suite Pro Broadcast Automation\n" > pkg/DEBIAN/control
+          dpkg-deb --build pkg TwinCast.deb
+          mkdir -p dist_linux && cp build/twincast-engine build/desktop-qt/twincast-desktop dist_linux/
+          cp -r ui plugins config assets/linux/twincast.desktop assets/icons/twincast-256.png dist_linux/
+          tar -czf TwinCast-Linux-x64.tar.gz -C dist_linux .
+          zip -r TwinCast-Linux-x64.zip dist_linux
+          cp build/desktop-qt/twincast-desktop TwinCast.AppImage
+          sha256sum TwinCast.deb TwinCast.AppImage TwinCast-Linux-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            TwinCast.deb
+            TwinCast.AppImage
+            TwinCast-Linux-x64.zip
+
+  build-macos:
+    name: macOS (ARM64 / x64 DMG + Portable ZIP)
+    strategy:
+      matrix:
+        include:
+          - os: macos-14
+            arch: ARM64
+          - os: macos-13
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: brew install cmake ninja pkg-config libsndfile mpg123 fftw sqlite openssl opus lame srt ffmpeg
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.7.2'
+          modules: 'qtwebsockets'
+
+      - name: Build & Package DMG / ZIP
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+          cp build/twincast-engine build/desktop-qt/twincast-desktop.app/Contents/MacOS/
+          cp -r ui plugins config build/desktop-qt/twincast-desktop.app/Contents/Resources/
+          macdeployqt build/desktop-qt/twincast-desktop.app -qmldir=desktop-qt/qml
+          ditto -c -k --sequesterRsrc --keepParent build/desktop-qt/twincast-desktop.app TwinCast-macOS-${{ matrix.arch }}.zip
+          hdiutil create -volname "TwinCast Radio Suite Pro" -srcfolder build/desktop-qt/twincast-desktop.app -ov -format UDZO TwinCast-macOS-${{ matrix.arch }}.dmg
+          shasum -a 256 TwinCast-macOS-${{ matrix.arch }}.dmg TwinCast-macOS-${{ matrix.arch }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: |
+            TwinCast-macOS-${{ matrix.arch }}.dmg
+            TwinCast-macOS-${{ matrix.arch }}.zip
+
+  publish-release:
+    name: Publish GitHub Release & SHA-256 Checksums
+    needs: [ build-windows, build-linux, build-macos ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          find artifacts -type f \( -name "*.exe" -o -name "*.deb" -o -name "*.AppImage" -o -name "*.dmg" -o -name "*.zip" \) -exec sha256sum {} + > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/**/*
+            SHA256SUMS.txt

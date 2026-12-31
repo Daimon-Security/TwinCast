@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TwinCast Radio Suite Pro — Consola Broadcast</title>
+  <link rel="stylesheet" href="/styles/tokens.css" />
+  <link rel="stylesheet" href="/styles/console.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+              <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>
+              <path d="M5.5 5.5a9.5 9.5 0 0 0 0 13M18.5 5.5a9.5 9.5 0 0 1 0 13"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">TwinCast Radio Suite <span>Pro</span></div>
+            <div class="brand-sub">Automatización • Playout • Enlaces • Satélite • Cadena</div>
+          </div>
+        </div>
+        <select id="networkSelect" class="top-select" aria-label="Cadena">
+          <option>Cadena Twin Radio Network</option>
+        </select>
+      </div>
+
+      <div class="topbar-right">
+        <div class="top-pill station-pill">
+          <span class="dot dot-green" id="topStationDot"></span>
+          <span>Estación:</span>
+          <select id="stationSelect" class="inline-select" aria-label="Estación activa"></select>
+        </div>
+        <button id="modeToggleBtn" class="top-pill mode-pill" title="Cambiar modo AUTO / MANUAL sin cortar audio">
+          <span class="dot dot-purple" id="modeDot"></span>
+          <span id="modeLabel">AUTO</span>
+        </button>
+        <div class="top-pill" id="studioBadge">Studio Central</div>
+        <div class="top-pill sync-pill">
+          <span class="dot dot-green" id="wsDot"></span>
+          <span id="wsStatusText">Motor Conectado</span>
+        </div>
+        <div class="top-pill user-pill">Operador • Admin</div>
+      </div>
+    </header>
+
+    <!-- MAIN BODY -->
+    <div class="workspace">
+      <!-- LEFT SIDEBAR -->
+      <aside class="sidebar">
+        <nav class="nav-list" id="sidebarNav">
+          <button class="nav-item active" data-view="emision">Emisión</button>
+          <button class="nav-item" data-view="programacion">Programación</button>
+          <button class="nav-item" data-view="playlist-maker">Playlist Maker</button>
+          <button class="nav-item" data-view="relojes">Relojes / Esqueletos</button>
+          <button class="nav-item" data-view="rotacion">Rotación Musical</button>
+          <button class="nav-item" data-view="comerciales">Comerciales (Pauta)</button>
+          <button class="nav-item" data-view="biblioteca">Biblioteca Media</button>
+          <button class="nav-item" data-view="grabacion">Grabación & Podcast</button>
+          <button class="nav-item" data-view="reportes">Reportes & Auditoría</button>
+          <button class="nav-item" data-view="multiestacion">Multiestación</button>
+          <button class="nav-item" data-view="configuracion">Configuración</button>
+        </nav>
+
+        <div class="sidebar-status">
+          <div class="ss-header">
+            <span id="sideStationName">Twin FM 96.9</span>
+            <span class="ss-air" id="sideOnAirBadge">● ESPERA</span>
+          </div>
+          <div class="ss-rows">
+            <div class="ss-row"><span>Sistema:</span><strong class="txt-green" id="sideSysState">Operativo</strong></div>
+            <div class="ss-row"><span>Automatización:</span><strong id="sideAutoState">AUTO</strong></div>
+            <div class="ss-row"><span>Audio Engine:</span><strong id="sideEngineName">--</strong></div>
+            <div class="ss-row"><span>Modo:</span><strong>Continuidad 24/7</strong></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CONTENT AREA -->
+      <main class="main-content">
+        <!-- VIEW: EMISION (PRINCIPAL CONSOLE MATCHING MAQUETACION.PNG) -->
+        <section id="view-emision" class="view active">
+          <!-- 1. NOW PLAYING & TRANSPORT BANNER -->
+          <div class="panel now-playing-bar">
+            <div class="np-clock-block">
+              <div class="np-time mono" id="masterClock">00:00:00</div>
+              <div class="np-date" id="masterDate">--</div>
+              <div class="np-tz" id="masterTz">GMT -03:00</div>
+            </div>
+
+            <div class="np-onair-block">
+              <div class="onair-badge off" id="onAirBadge">
+                <span class="onair-pulse"></span>
+                <span id="onAirText">ESPERA</span>
+              </div>
+              <div class="np-station-sub" id="npStationName">Twin FM 96.9</div>
+              <div class="np-genre-sub" id="npGenreSub">Continuidad</div>
+            </div>
+
+            <div class="np-track-block">
+              <div class="np-art">♪</div>
+              <div class="np-track-info">
+                <div class="np-artist" id="npArtist">Sin pista cargada</div>
+                <div class="np-title" id="npTitle">TwinCast Listo para Emisión</div>
+                <div class="np-meta" id="npMeta">44.1 kHz • Stereo • PCM</div>
+                <canvas id="waveformCanvas" width="460" height="28"></canvas>
+              </div>
+            </div>
+
+            <div class="np-timers">
+              <div class="timer-col">
+                <div class="timer-val mono" id="npElapsed">00:00.0</div>
+                <div class="timer-lbl">Transcurrido</div>
+              </div>
+              <div class="timer-col">
+                <div class="timer-val mono" id="npRemaining">00:00.0</div>
+                <div class="timer-lbl">Restante</div>
+              </div>
+            </div>
+
+            <div class="np-transport">
+              <button class="tr-btn" id="btnPrev" title="Reiniciar pista">|◀</button>
+              <button class="tr-btn tr-stop" id="btnStop" title="Detener emisión (con confirmación)">■</button>
+              <button class="tr-btn tr-play" id="btnPlayPause" title="Play / Pause">▶</button>
+              <button class="tr-btn" id="btnNext" title="Siguiente elemento">▶|</button>
+              <button class="tr-btn tr-txt" id="btnFade" title="Fade Out 1.8s">FADE</button>
+              <button class="tr-btn tr-txt" id="btnSegue" title="Segue al siguiente">SEGUE</button>
+              <button class="tr-btn tr-txt" id="btnSac" title="Detener al finalizar actual">SAC</button>
+            </div>
+
+            <div class="np-vumeter">
+              <canvas id="mainVuCanvas" width="76" height="68"></canvas>
+            </div>
+          </div>
+
+          <!-- 2. MIDDLE ROW: PLAYLIST | CARTUCHERA | ENLACES -->
+          <div class="grid-mid">
+            <!-- PLAYLIST / CONTINUIDAD -->
+            <div class="panel panel-playlist">
+              <div class="panel-head">
+                <div class="tab-group">
+                  <button class="btn-xs btn-purple" id="tabPlAll" onclick="setPlTab('all')">Playlist / Continuidad</button>
+                  <button class="btn-xs" id="tabPlUpcoming" onclick="setPlTab('upcoming')">Siguiente / Próximos</button>
+                  <span class="panel-tab-muted" id="playlistCountLbl">0 elementos</span>
+                </div>
+                <div class="panel-actions">
+                  <button class="btn-xs" id="btnRefreshPlaylist">Actualizar</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="pl-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Hora</th>
+                      <th>Tipo</th>
+                      <th>Título / Artista</th>
+                      <th>Duración</th>
+                      <th>Estado</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="playlistBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- CARTUCHERA / EFECTOS -->
+            <div class="panel panel-cart">
+              <div class="panel-head">
+                <span class="panel-title">Cartuchera / Efectos</span>
+                <div class="panel-actions">
+                  <select id="cartBankSelect" class="select-xs">
+                    <option value="0">Banco 1</option>
+                    <option value="1">Banco 2 (News)</option>
+                  </select>
+                  <select id="cartFilterSelect" class="select-xs">
+                    <option value="Todos">Todos</option>
+                    <option value="Efectos">Efectos</option>
+                    <option value="Transición">Transición</option>
+                    <option value="IDs">IDs</option>
+                    <option value="Promociones">Promociones</option>
+                  </select>
+                  <button class="btn-xs btn-danger-outline" id="btnStopAllCart">Stop All</button>
+                </div>
+              </div>
+              <div class="cart-grid" id="cartGrid"></div>
+            </div>
+
+            <!-- ENLACES, SATELITE Y FUENTES -->
+            <div class="panel panel-links">
+              <div class="panel-head">
+                <span class="panel-title">Enlaces, Satélite y Fuentes</span>
+              </div>
+              <div class="sources-list" id="sourcesList"></div>
+            </div>
+          </div>
+
+          <!-- 3. LOWER-MIDDLE ROW: DECKS | MIXER | MONITOR & RECORDING -->
+          <div class="grid-lower">
+            <!-- DECKS AUXILIARES -->
+            <div class="panel panel-decks">
+              <div class="panel-head">
+                <span class="panel-title">Decks / Reproductores Auxiliares</span>
+              </div>
+              <div class="decks-row">
+                <div class="deck-card" id="deckCardA">
+                  <div class="deck-top">
+                    <span class="deck-badge">A</span>
+                    <div class="deck-meta">
+                      <div class="deck-title" id="deckATitle">Deck A</div>
+                      <div class="deck-artist" id="deckAArtist">--</div>
+                    </div>
+                    <span class="deck-time mono" id="deckATime">00:00 / 00:00</span>
+                  </div>
+                  <div class="deck-progress"><div class="deck-progress-fill" id="deckAProg"></div></div>
+                  <div class="deck-controls">
+                    <button class="btn-xs" data-deck="deck_a" data-act="stop">■</button>
+                    <button class="btn-xs btn-purple" data-deck="deck_a" data-act="play">▶</button>
+                    <button class="btn-xs" data-deck="deck_a" data-act="pause">⏸</button>
+                    <button class="btn-xs" data-deck="deck_a" data-act="cue">CUE</button>
+                    <button class="btn-xs" onclick="openDeckLoad('deck_a')">Cargar</button>
+                  </div>
+                </div>
+
+                <div class="deck-card" id="deckCardB">
+                  <div class="deck-top">
+                    <span class="deck-badge deck-b">B</span>
+                    <div class="deck-meta">
+                      <div class="deck-title" id="deckBTitle">Deck B</div>
+                      <div class="deck-artist" id="deckBArtist">--</div>
+                    </div>
+                    <span class="deck-time mono" id="deckBTime">00:00 / 00:00</span>
+                  </div>
+                  <div class="deck-progress"><div class="deck-progress-fill" id="deckBProg"></div></div>
+                  <div class="deck-controls">
+                    <button class="btn-xs" data-deck="deck_b" data-act="stop">■</button>
+                    <button class="btn-xs btn-purple" data-deck="deck_b" data-act="play">▶</button>
+                    <button class="btn-xs" data-deck="deck_b" data-act="pause">⏸</button>
+                    <button class="btn-xs" data-deck="deck_b" data-act="cue">CUE</button>
+                    <button class="btn-xs" onclick="openDeckLoad('deck_b')">Cargar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MEZCLADOR DE AUDIO -->
+            <div class="panel panel-mixer">
+              <div class="panel-head">
+                <span class="panel-title">Mezclador de Audio (Aire)</span>
+              </div>
+              <div class="mixer-strips" id="mixerStrips"></div>
+            </div>
+
+            <!-- MONITOR & GRABACION -->
+            <div class="panel-mon-rec">
+              <div class="panel panel-monitor">
+                <div class="panel-head">
+                  <span class="panel-title">Monitor FFT</span>
+                </div>
+                <canvas id="spectrumCanvas" width="240" height="72"></canvas>
+                <div class="mon-stats mono">
+                  <span>Aire: <strong id="monRmsDb">-96.0 dB</strong></span>
+                  <span>Pico: <strong id="monPeakDb">-96.0 dB</strong></span>
+                </div>
+              </div>
+
+              <div class="panel panel-recording">
+                <div class="panel-head">
+                  <span class="panel-title">Grabación</span>
+                </div>
+                <div class="rec-status" id="recStatusBadge">● En espera</div>
+                <div class="rec-timer mono" id="recTimer">00:00:00</div>
+                <div class="rec-btns">
+                  <button class="btn-xs btn-red" id="btnRecWav">● WAV</button>
+                  <button class="btn-xs btn-red" id="btnRecMp3">● MP3</button>
+                  <button class="btn-xs" id="btnRecPause">⏸</button>
+                  <button class="btn-xs" id="btnRecStop">■</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. BOTTOM ROW: 5 MODULES -->
+          <div class="grid-bottom">
+            <!-- PLAYLIST MAKER MINI -->
+            <div class="panel panel-mini">
+              <div class="panel-head"><span class="panel-title">Playlist Maker</span></div>
+              <div class="mini-form">
+                <select id="pmModeQuick" class="select-sm">
+                  <option value="by_genre">Por Género</option>
+                  <option value="by_category">Por Categoría</option>
+                  <option value="by_clock">Por Reloj</option>
+                  <option value="by_rules">Por Reglas</option>
+                </select>
+                <select id="pmGenreQuick" class="select-sm">
+                  <option value="Pop Internacional">Pop Internacional</option>
+                  <option value="Rock">Rock</option>
+                  <option value="Electrónica">Electrónica</option>
+                  <option value="Todos">Todos</option>
+                </select>
+                <select id="pmDurQuick" class="select-sm">
+                  <option value="5">5 min</option>
+                  <option value="30">30 min</option>
+                  <option value="60" selected>60 min</option>
+                </select>
+                <button class="btn-primary btn-full" id="btnGenPlaylistQuick">Generar Playlist</button>
+                <div class="mini-hint" id="pmQuickStatus"></div>
+              </div>
+            </div>
+
+            <!-- RELOJES -->
+            <div class="panel panel-mini">
+              <div class="panel-head"><span class="panel-title">Relojes / Esqueletos</span></div>
+              <div class="mini-list" id="clocksMiniList"></div>
+            </div>
+
+            <!-- EDITOR DE RELOJ -->
+            <div class="panel panel-mini">
+              <div class="panel-head"><span class="panel-title" id="clockEditorTitle">Editor de Reloj</span></div>
+              <div class="mini-list" id="clockSlotsMini"></div>
+            </div>
+
+            <!-- PROGRAMACION -->
+            <div class="panel panel-mini">
+              <div class="panel-head"><span class="panel-title">Programación (Grilla)</span></div>
+              <div class="mini-list" id="scheduleMiniList"></div>
+            </div>
+
+            <!-- ROTACION MUSICAL -->
+            <div class="panel panel-mini">
+              <div class="panel-head"><span class="panel-title">Rotación Musical</span></div>
+              <div class="rot-toggles" id="rotationMiniList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECONDARY VIEWS (REAL BACKEND DATA) -->
+        <section id="view-playlist-maker" class="view">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Playlist Maker — Generador y Diagnóstico Real</span>
+              <button class="btn-primary" id="btnGenPlaylistFull">Generar y Aplicar a Continuidad</button>
+            </div>
+            <div id="pmDiagnosticsContainer" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-programacion" class="view">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Programación General — Grilla Horaria</span></div>
+            <div id="scheduleFullContainer" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-relojes" class="view">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Relojes y Esqueletos</span></div>
+            <div id="clocksFullContainer" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-rotacion" class="view">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Reglas de Rotación Musical</span></div>
+            <div id="rotationFullContainer" class="pad-box"></div>
+          </div>
+        </section>
+
+        <section id="view-comerciales" class="view">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Comerciales y Proof of Play Verificable</span></div>
+            <div id="commercialsFullContainer" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-biblioteca" class="view">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Biblioteca Multimedia</span>
+              <div class="panel-actions">
+                <input id="mediaSearchInput" class="select-sm" placeholder="Buscar título o artista..." />
+                <button class="btn-xs" id="btnVerifyMedia">Verificar Archivos</button>
+                <button class="btn-primary" id="btnScanMedia">Escanear data/media</button>
+              </div>
+            </div>
+            <div id="mediaFullContainer" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-grabacion" class="view">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Grabación & Podcast — Historial de Archivos</span>
+              <div class="panel-actions">
+                <button class="btn-xs btn-red" onclick="apiPost('/recording/start',{format:'wav'}).then(()=>loadSecondaryView('grabacion'))">● Grabar WAV</button>
+                <button class="btn-xs btn-red" onclick="apiPost('/recording/start',{format:'mp3'}).then(()=>loadSecondaryView('grabacion'))">● Grabar MP3</button>
+                <button class="btn-xs" onclick="apiPost('/recording/stop').then(()=>loadSecondaryView('grabacion'))">■ Detener</button>
+              </div>
+            </div>
+            <div id="recordingsFullContainer" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-reportes" class="view">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Reportes y Auditoría de Emisión</span></div>
+            <div id="logsFullContainer" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-multiestacion" class="view">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Administración Multiestación</span></div>
+            <div id="stationsFullContainer" class="pad-box"></div>
+          </div>
+        </section>
+
+        <section id="view-configuracion" class="view">
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Configuración del Motor y Diagnóstico</span></div>
+            <div id="configFullContainer" class="pad-box"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- BOTTOM SYSTEM STATUS BAR -->
+    <footer class="statusbar mono">
+      <span>CPU: <strong id="sbCpu">--%</strong></span>
+      <span>RAM: <strong id="sbRam">--%</strong></span>
+      <span>Disco: <strong id="sbDisk">--%</strong></span>
+      <span>Enlaces: <strong id="sbLinks">--</strong></span>
+      <span>Satélite: <strong id="sbSat">--</strong></span>
+      <span>Audio: <strong id="sbAudio">--</strong></span>
+      <span>Underruns: <strong id="sbUnderruns">0</strong></span>
+      <span>Grabación: <strong id="sbRec">Inactiva</strong></span>
+      <span class="sb-right">TwinCast v4.2.0 Pro</span>
+    </footer>
+  </div>
+
+  <!-- TOAST / CONFIRMATION MODAL -->
+  <div id="toast" class="toast hidden"></div>
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="confirmTitle">Confirmar acción</h3>
+      <p id="confirmMsg"></p>
+      <div class="modal-actions">
+        <button class="btn-xs" id="confirmCancel">Cancelar</button>
+        <button class="btn-xs btn-red" id="confirmOk">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/src/app.js"></script>
+</body>
+</html>

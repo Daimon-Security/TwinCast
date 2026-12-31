@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/icons">
+        <file alias="twincast.svg">twincast.svg</file>
+        <file alias="twincast-256.png">twincast-256.png</file>
+    </qresource>
+</RCC>

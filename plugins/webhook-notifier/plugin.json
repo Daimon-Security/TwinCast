@@ -1,0 +1,11 @@
+{
+  "id": "twincast.webhook.notifier",
+  "name": "Webhook & Telegram Notifier",
+  "version": "1.0.0",
+  "author": "TwinCast Official",
+  "description": "Publica eventos playback.started y source.on_air hacia webhooks externos autorizados.",
+  "permissions": [
+    "read:status",
+    "subscribe:events"
+  ]
+}
