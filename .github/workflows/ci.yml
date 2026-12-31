@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ main, master, develop ]
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux-ci:
     name: Linux x64 (Engine + Qt 6 + 8 Test Suites)
@@ -73,8 +77,9 @@ jobs:
   macos-ci:
     name: macOS (Clang + Qt 6 + CoreAudio)
     strategy:
+      fail-fast: false
       matrix:
-        os: [ macos-14, macos-13 ]
+        os: [ macos-14, macos-15 ]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

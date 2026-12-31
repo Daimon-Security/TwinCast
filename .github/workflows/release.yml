@@ -107,11 +107,12 @@ jobs:
   build-macos:
     name: macOS (ARM64 / x64 DMG + Portable ZIP)
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: macos-14
             arch: ARM64
-          - os: macos-13
+          - os: macos-15-intel
             arch: x64
     runs-on: ${{ matrix.os }}
     steps:
