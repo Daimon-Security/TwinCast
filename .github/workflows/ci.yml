@@ -61,9 +61,19 @@ jobs:
           version: '6.7.2'
           modules: 'qtwebsockets'
 
-      - name: Install vcpkg audio/codec dependencies
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\vcpkg\installed
+            ${{ env.LOCALAPPDATA }}\vcpkg\archives
+          key: vcpkg-win-x64-v1
+
+      - name: Install pkg-config & vcpkg audio/codec dependencies
         run: |
-          vcpkg install libsndfile:x64-windows mpg123:x64-windows fftw3:x64-windows sqlite3:x64-windows openssl:x64-windows opus:x64-windows mp3lame:x64-windows libsrt:x64-windows ffmpeg:x64-windows
+          choco install pkgconfiglite -y
+          vcpkg install libsndfile:x64-windows mpg123:x64-windows fftw3:x64-windows sqlite3:x64-windows openssl:x64-windows opus:x64-windows mp3lame:x64-windows libsrt:x64-windows
+          echo "PKG_CONFIG_PATH=C:/vcpkg/installed/x64-windows/lib/pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Configure CMake
         run: |
