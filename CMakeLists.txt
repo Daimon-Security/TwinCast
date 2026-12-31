@@ -17,7 +17,14 @@ pkg_check_modules(OPENSSL REQUIRED openssl)
 pkg_check_modules(OPUS REQUIRED opus)
 
 pkg_check_modules(SRT srt)
-pkg_check_modules(FFMPEG libavformat libavcodec libswresample)
+pkg_check_modules(FFMPEG libavformat libavcodec libswresample libavutil)
+
+find_path(LAME_INCLUDE_DIR lame/lame.h PATHS /opt/homebrew/include /usr/local/include /usr/include)
+find_library(LAME_LIBRARY mp3lame PATHS /opt/homebrew/lib /usr/local/lib /usr/lib)
+
+if(UNIX AND NOT APPLE)
+    pkg_check_modules(PULSE libpulse-simple)
+endif()
 
 set(ENGINE_CORE_SRCS
     engine/src/audio/decoder.cpp
@@ -32,53 +39,63 @@ set(ENGINE_CORE_SRCS
     engine/src/links/stream_receiver.cpp
 )
 
-add_executable(twincast-engine engine/main.cpp ${ENGINE_CORE_SRCS})
-
-target_include_directories(twincast-engine PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/engine/include
-    ${SNDFILE_INCLUDE_DIRS}
-    ${MPG123_INCLUDE_DIRS}
-    ${FFTW3F_INCLUDE_DIRS}
-    ${SQLITE3_INCLUDE_DIRS}
-    ${OPENSSL_INCLUDE_DIRS}
-    ${OPUS_INCLUDE_DIRS}
-)
-
-target_link_libraries(twincast-engine PRIVATE
-    ${SNDFILE_LIBRARIES}
-    ${MPG123_LIBRARIES}
-    ${FFTW3F_LIBRARIES}
-    ${SQLITE3_LIBRARIES}
-    ${OPENSSL_LIBRARIES}
-    ${OPUS_LIBRARIES}
-    mp3lame
-)
-
-if(SRT_FOUND)
-    target_compile_definitions(twincast-engine PRIVATE TWINCAST_HAS_SRT)
-    target_include_directories(twincast-engine PRIVATE ${SRT_INCLUDE_DIRS})
-    target_link_libraries(twincast-engine PRIVATE ${SRT_LIBRARIES})
-endif()
-
-if(FFMPEG_FOUND)
-    target_compile_definitions(twincast-engine PRIVATE TWINCAST_HAS_FFMPEG)
-    target_include_directories(twincast-engine PRIVATE ${FFMPEG_INCLUDE_DIRS})
-    target_link_libraries(twincast-engine PRIVATE ${FFMPEG_LIBRARIES})
-endif()
-
-if(WIN32)
-    target_link_libraries(twincast-engine PRIVATE ole32 ws2_32)
-elseif(APPLE)
-    find_library(AUDIOTOOLBOX_FW AudioToolbox)
-    find_library(COREAUDIO_FW CoreAudio)
-    target_link_libraries(twincast-engine PRIVATE ${AUDIOTOOLBOX_FW} ${COREAUDIO_FW} pthread)
-else()
-    target_link_libraries(twincast-engine PRIVATE pthread)
-    pkg_check_modules(PULSE libpulse-simple)
-    if(PULSE_FOUND)
-        target_link_libraries(twincast-engine PRIVATE ${PULSE_LIBRARIES})
+function(twincast_configure_target tgt)
+    target_include_directories(${tgt} PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/engine/include
+        ${SNDFILE_INCLUDE_DIRS}
+        ${MPG123_INCLUDE_DIRS}
+        ${FFTW3F_INCLUDE_DIRS}
+        ${SQLITE3_INCLUDE_DIRS}
+        ${OPENSSL_INCLUDE_DIRS}
+        ${OPUS_INCLUDE_DIRS}
+        ${LAME_INCLUDE_DIR}
+    )
+    target_link_directories(${tgt} PRIVATE
+        ${SNDFILE_LIBRARY_DIRS}
+        ${MPG123_LIBRARY_DIRS}
+        ${FFTW3F_LIBRARY_DIRS}
+        ${SQLITE3_LIBRARY_DIRS}
+        ${OPENSSL_LIBRARY_DIRS}
+        ${OPUS_LIBRARY_DIRS}
+    )
+    target_link_libraries(${tgt} PRIVATE
+        ${SNDFILE_LIBRARIES}
+        ${MPG123_LIBRARIES}
+        ${FFTW3F_LIBRARIES}
+        ${SQLITE3_LIBRARIES}
+        ${OPENSSL_LIBRARIES}
+        ${OPUS_LIBRARIES}
+        ${LAME_LIBRARY}
+    )
+    if(SRT_FOUND)
+        target_compile_definitions(${tgt} PRIVATE TWINCAST_HAS_SRT)
+        target_include_directories(${tgt} PRIVATE ${SRT_INCLUDE_DIRS})
+        target_link_directories(${tgt} PRIVATE ${SRT_LIBRARY_DIRS})
+        target_link_libraries(${tgt} PRIVATE ${SRT_LIBRARIES})
     endif()
-endif()
+    if(FFMPEG_FOUND)
+        target_compile_definitions(${tgt} PRIVATE TWINCAST_HAS_FFMPEG)
+        target_include_directories(${tgt} PRIVATE ${FFMPEG_INCLUDE_DIRS})
+        target_link_directories(${tgt} PRIVATE ${FFMPEG_LIBRARY_DIRS})
+        target_link_libraries(${tgt} PRIVATE ${FFMPEG_LIBRARIES})
+    endif()
+    if(WIN32)
+        target_link_libraries(${tgt} PRIVATE ole32 ws2_32)
+    elseif(APPLE)
+        find_library(AUDIOTOOLBOX_FW AudioToolbox)
+        find_library(COREAUDIO_FW CoreAudio)
+        target_link_libraries(${tgt} PRIVATE ${AUDIOTOOLBOX_FW} ${COREAUDIO_FW} pthread)
+    else()
+        target_link_libraries(${tgt} PRIVATE pthread)
+        if(PULSE_FOUND)
+            target_include_directories(${tgt} PRIVATE ${PULSE_INCLUDE_DIRS})
+            target_link_libraries(${tgt} PRIVATE ${PULSE_LIBRARIES})
+        endif()
+    endif()
+endfunction()
+
+add_executable(twincast-engine engine/main.cpp ${ENGINE_CORE_SRCS})
+twincast_configure_target(twincast-engine)
 
 if(BUILD_DESKTOP_QT)
     add_subdirectory(desktop-qt)
@@ -88,8 +105,7 @@ if(BUILD_TESTS)
     enable_testing()
     foreach(tname test_phase2_integration test_phase3_4 test_phase5_8 test_phase9_11 test_soak_endurance test_audit_verification test_protocols_rtp_opus)
         add_executable(${tname} tests/integration/${tname}.cpp ${ENGINE_CORE_SRCS})
-        target_include_directories(${tname} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engine/include ${SNDFILE_INCLUDE_DIRS} ${MPG123_INCLUDE_DIRS} ${FFTW3F_INCLUDE_DIRS} ${SQLITE3_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIRS} ${OPUS_INCLUDE_DIRS})
-        target_link_libraries(${tname} PRIVATE ${SNDFILE_LIBRARIES} ${MPG123_LIBRARIES} ${FFTW3F_LIBRARIES} ${SQLITE3_LIBRARIES} ${OPENSSL_LIBRARIES} ${OPUS_LIBRARIES} mp3lame pthread)
+        twincast_configure_target(${tname})
         add_test(NAME ${tname} COMMAND ${tname})
     endforeach()
 endif()

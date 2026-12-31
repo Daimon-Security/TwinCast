@@ -6,7 +6,7 @@
 #include <cstring>
 #include <netinet/in.h>
 #include <opus/opus.h>
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
 #include <pulse/simple.h>
 #endif
 #include <sys/socket.h>
@@ -67,7 +67,7 @@ StreamTelemetry StreamReceiver::telemetry() const {
 }
 
 bool StreamReceiver::start_pulse_capture(const std::string& channel_key, ExternalPcmCallback cb) {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
     (void)channel_key; (void)cb;
     return false;
 #else
