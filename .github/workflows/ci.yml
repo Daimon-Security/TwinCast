@@ -129,7 +129,7 @@ jobs:
           key: brew-${{ matrix.os }}-v1
 
       - name: Install Homebrew dependencies
-        run: brew install cmake ninja pkg-config ccache libsndfile mpg123 fftw sqlite openssl opus lame srt ffmpeg
+        run: brew install cmake ninja pkg-config ccache libsndfile mpg123 fftw sqlite openssl opus lame srt
 
       - name: Cache ccache
         uses: actions/cache@v4
