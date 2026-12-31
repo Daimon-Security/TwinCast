@@ -9,8 +9,19 @@
 #include <cstdlib>
 #include <iostream>
 #include <thread>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <winsock2.h>
+#endif
 
 namespace {
+#ifdef _WIN32
+struct WinsockGuard {
+    WinsockGuard() { WSADATA wsa{}; WSAStartup(MAKEWORD(2, 2), &wsa); }
+    ~WinsockGuard() { WSACleanup(); }
+};
+#endif
 std::atomic<bool> g_running{true};
 void handle_sig(int) {
     g_running.store(false);
@@ -18,6 +29,9 @@ void handle_sig(int) {
 } // namespace
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    WinsockGuard wsa_guard;
+#endif
     uint16_t port = 8080;
     bool prefer_pulse = true;
     for (int i = 1; i < argc; ++i) {

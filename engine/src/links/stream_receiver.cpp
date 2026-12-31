@@ -2,15 +2,19 @@
 #include "twincast/core/types.hpp"
 
 #include <algorithm>
-#include <arpa/inet.h>
 #include <cstring>
-#include <netinet/in.h>
 #include <opus/opus.h>
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include <pulse/simple.h>
 #endif
+#ifdef _WIN32
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
 #include <vector>
 
 #ifdef TWINCAST_HAS_SRT
@@ -28,6 +32,18 @@ extern "C" {
 namespace twincast::links {
 
 namespace {
+#ifdef _WIN32
+using SocketHandle = SOCKET;
+constexpr SocketHandle kInvalidSocket = INVALID_SOCKET;
+constexpr int kShutRdWr = SD_BOTH;
+inline void close_socket(SocketHandle s) { ::closesocket(s); }
+#else
+using SocketHandle = int;
+constexpr SocketHandle kInvalidSocket = -1;
+constexpr int kShutRdWr = SHUT_RDWR;
+inline void close_socket(SocketHandle s) { ::close(s); }
+#endif
+
 void resample_48k_to_44k1_stereo(const float* in48, size_t frames48, std::vector<float>& out44) {
     const double ratio = 44100.0 / 48000.0;
     const size_t frames44 = static_cast<size_t>(frames48 * ratio);
@@ -49,10 +65,10 @@ StreamReceiver::~StreamReceiver() {
 
 void StreamReceiver::stop() {
     if (!running_.exchange(false)) return;
-    if (sock_fd_ >= 0) {
-        ::shutdown(sock_fd_, SHUT_RDWR);
-        ::close(sock_fd_);
-        sock_fd_ = -1;
+    if (sock_fd_ != kInvalidSocket) {
+        ::shutdown(sock_fd_, kShutRdWr);
+        close_socket(sock_fd_);
+        sock_fd_ = kInvalidSocket;
     }
     if (thread_.joinable()) {
         thread_.join();
@@ -101,10 +117,10 @@ bool StreamReceiver::start_pulse_capture(const std::string& channel_key, Externa
 bool StreamReceiver::start_tcp_pcm_listener(const std::string& channel_key, uint16_t port, ExternalPcmCallback cb) {
     stop();
     sock_fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
-    if (sock_fd_ < 0) return false;
+    if (sock_fd_ == kInvalidSocket) return false;
 
     int opt = 1;
-    setsockopt(sock_fd_, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(sock_fd_, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&opt), sizeof(opt));
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = INADDR_ANY;
@@ -112,8 +128,8 @@ bool StreamReceiver::start_tcp_pcm_listener(const std::string& channel_key, uint
 
     if (::bind(sock_fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0 ||
         ::listen(sock_fd_, 4) < 0) {
-        ::close(sock_fd_);
-        sock_fd_ = -1;
+        close_socket(sock_fd_);
+        sock_fd_ = kInvalidSocket;
         return false;
     }
 
@@ -127,8 +143,8 @@ bool StreamReceiver::start_tcp_pcm_listener(const std::string& channel_key, uint
         while (running_.load()) {
             sockaddr_in cli{};
             socklen_t clen = sizeof(cli);
-            int fd = ::accept(sock_fd_, reinterpret_cast<sockaddr*>(&cli), &clen);
-            if (fd < 0) break;
+            SocketHandle fd = ::accept(sock_fd_, reinterpret_cast<sockaddr*>(&cli), &clen);
+            if (fd == kInvalidSocket) break;
             {
                 std::lock_guard lock(tel_mutex_);
                 telemetry_.connected = true;
@@ -138,7 +154,7 @@ bool StreamReceiver::start_tcp_pcm_listener(const std::string& channel_key, uint
                 size_t got = 0;
                 char* dst = reinterpret_cast<char*>(buf.data());
                 while (got < bytes_needed) {
-                    ssize_t n = ::recv(fd, dst + got, bytes_needed - got, 0);
+                    auto n = ::recv(fd, dst + got, static_cast<int>(bytes_needed - got), 0);
                     if (n <= 0) { got = 0; break; }
                     got += static_cast<size_t>(n);
                 }
@@ -147,7 +163,7 @@ bool StreamReceiver::start_tcp_pcm_listener(const std::string& channel_key, uint
                 std::lock_guard lock(tel_mutex_);
                 telemetry_.packets_received++;
             }
-            ::close(fd);
+            close_socket(fd);
             std::lock_guard lock(tel_mutex_);
             telemetry_.connected = false;
         }
@@ -158,28 +174,33 @@ bool StreamReceiver::start_tcp_pcm_listener(const std::string& channel_key, uint
 bool StreamReceiver::start_rtp_listener(const std::string& channel_key, uint16_t port, bool opus_codec, ExternalPcmCallback cb) {
     stop();
     sock_fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
-    if (sock_fd_ < 0) return false;
+    if (sock_fd_ == kInvalidSocket) return false;
 
     int opt = 1;
-    setsockopt(sock_fd_, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(sock_fd_, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&opt), sizeof(opt));
+#ifdef _WIN32
+    DWORD tv_ms = 200;
+    setsockopt(sock_fd_, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv_ms), sizeof(tv_ms));
+#else
     timeval tv{0, 200000};
     setsockopt(sock_fd_, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+#endif
 
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = INADDR_ANY;
     addr.sin_port = htons(port);
     if (::bind(sock_fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
-        ::close(sock_fd_);
-        sock_fd_ = -1;
+        close_socket(sock_fd_);
+        sock_fd_ = kInvalidSocket;
         return false;
     }
 
     int opus_err = OPUS_OK;
     OpusDecoder* dec = opus_codec ? opus_decoder_create(48000, 2, &opus_err) : nullptr;
     if (opus_codec && (!dec || opus_err != OPUS_OK)) {
-        ::close(sock_fd_);
-        sock_fd_ = -1;
+        close_socket(sock_fd_);
+        sock_fd_ = kInvalidSocket;
         return false;
     }
 
@@ -196,7 +217,7 @@ bool StreamReceiver::start_rtp_listener(const std::string& channel_key, uint16_t
         bool has_seq = false;
 
         while (running_.load()) {
-            ssize_t n = ::recv(sock_fd_, pkt.data(), pkt.size(), 0);
+            auto n = ::recv(sock_fd_, reinterpret_cast<char*>(pkt.data()), static_cast<int>(pkt.size()), 0);
             if (n < 12) continue; // Minimum RFC 3550 RTP header is 12 bytes
             const uint8_t v = (pkt[0] >> 6) & 0x03;
             if (v != 2) continue;

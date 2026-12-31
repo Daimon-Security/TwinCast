@@ -6,6 +6,11 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <winsock2.h>
+#endif
 
 namespace twincast::links {
 
@@ -52,7 +57,11 @@ public:
 private:
     std::atomic<bool> running_{false};
     std::thread thread_;
+#ifdef _WIN32
+    SOCKET sock_fd_ = INVALID_SOCKET;
+#else
     int sock_fd_ = -1;
+#endif
     mutable std::mutex tel_mutex_;
     StreamTelemetry telemetry_;
 };

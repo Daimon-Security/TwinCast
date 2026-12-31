@@ -10,8 +10,21 @@
 #include <string>
 #include <thread>
 #include <vector>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <winsock2.h>
+#endif
 
 namespace twincast::gateway {
+
+#ifdef _WIN32
+using SocketHandle = SOCKET;
+constexpr SocketHandle kInvalidSocket = INVALID_SOCKET;
+#else
+using SocketHandle = int;
+constexpr SocketHandle kInvalidSocket = -1;
+#endif
 
 struct SystemMetrics {
     double cpu_percent = 0.0;
@@ -38,7 +51,7 @@ public:
 private:
     void accept_loop();
     void telemetry_loop();
-    void handle_client(int client_fd);
+    void handle_client(SocketHandle client_fd);
     std::string route_api(const std::string& method, const std::string& path, const std::string& body,
                           const std::string& actor_role, int& status_code);
     std::string build_telemetry_json();
@@ -52,13 +65,13 @@ private:
     std::string ui_root_;
 
     uint16_t port_ = 8080;
-    int listen_fd_ = -1;
+    SocketHandle listen_fd_ = kInvalidSocket;
     std::atomic<bool> running_{false};
     std::thread accept_thread_;
     std::thread telemetry_thread_;
 
     std::mutex ws_mutex_;
-    std::vector<int> ws_clients_;
+    std::vector<SocketHandle> ws_clients_;
     std::atomic<bool> require_auth_{false};
     std::map<std::string, std::unique_ptr<links::StreamReceiver>> receivers_;
     std::mutex recv_mutex_;

@@ -15,7 +15,11 @@ std::string format_clock_time(int offset_sec) {
     auto now = std::chrono::system_clock::now() + std::chrono::seconds(offset_sec);
     std::time_t t = std::chrono::system_clock::to_time_t(now);
     std::tm tm_buf{};
+#ifdef _WIN32
+    localtime_s(&tm_buf, &t);
+#else
     localtime_r(&t, &tm_buf);
+#endif
     char buf[16];
     std::strftime(buf, sizeof(buf), "%H:%M:%S", &tm_buf);
     return std::string(buf);

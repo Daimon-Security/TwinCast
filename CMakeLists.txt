@@ -20,7 +20,7 @@ pkg_check_modules(SRT srt)
 pkg_check_modules(FFMPEG libavformat libavcodec libswresample libavutil)
 
 find_path(LAME_INCLUDE_DIR lame/lame.h PATHS /opt/homebrew/include /usr/local/include /usr/include)
-find_library(LAME_LIBRARY mp3lame PATHS /opt/homebrew/lib /usr/local/lib /usr/lib)
+find_library(LAME_LIBRARY NAMES mp3lame libmp3lame REQUIRED PATHS /opt/homebrew/lib /usr/local/lib /usr/lib)
 
 if(UNIX AND NOT APPLE)
     pkg_check_modules(PULSE libpulse-simple)
@@ -40,7 +40,7 @@ set(ENGINE_CORE_SRCS
 )
 
 function(twincast_configure_target tgt)
-    target_include_directories(${tgt} PRIVATE
+    target_include_directories(${tgt} PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/engine/include
         ${SNDFILE_INCLUDE_DIRS}
         ${MPG123_INCLUDE_DIRS}
@@ -50,7 +50,7 @@ function(twincast_configure_target tgt)
         ${OPUS_INCLUDE_DIRS}
         ${LAME_INCLUDE_DIR}
     )
-    target_link_directories(${tgt} PRIVATE
+    target_link_directories(${tgt} PUBLIC
         ${SNDFILE_LIBRARY_DIRS}
         ${MPG123_LIBRARY_DIRS}
         ${FFTW3F_LIBRARY_DIRS}
@@ -58,7 +58,7 @@ function(twincast_configure_target tgt)
         ${OPENSSL_LIBRARY_DIRS}
         ${OPUS_LIBRARY_DIRS}
     )
-    target_link_libraries(${tgt} PRIVATE
+    target_link_libraries(${tgt} PUBLIC
         ${SNDFILE_LIBRARIES}
         ${MPG123_LIBRARIES}
         ${FFTW3F_LIBRARIES}
@@ -68,34 +68,37 @@ function(twincast_configure_target tgt)
         ${LAME_LIBRARY}
     )
     if(SRT_FOUND)
-        target_compile_definitions(${tgt} PRIVATE TWINCAST_HAS_SRT)
-        target_include_directories(${tgt} PRIVATE ${SRT_INCLUDE_DIRS})
-        target_link_directories(${tgt} PRIVATE ${SRT_LIBRARY_DIRS})
-        target_link_libraries(${tgt} PRIVATE ${SRT_LIBRARIES})
+        target_compile_definitions(${tgt} PUBLIC TWINCAST_HAS_SRT)
+        target_include_directories(${tgt} PUBLIC ${SRT_INCLUDE_DIRS})
+        target_link_directories(${tgt} PUBLIC ${SRT_LIBRARY_DIRS})
+        target_link_libraries(${tgt} PUBLIC ${SRT_LIBRARIES})
     endif()
     if(FFMPEG_FOUND)
-        target_compile_definitions(${tgt} PRIVATE TWINCAST_HAS_FFMPEG)
-        target_include_directories(${tgt} PRIVATE ${FFMPEG_INCLUDE_DIRS})
-        target_link_directories(${tgt} PRIVATE ${FFMPEG_LIBRARY_DIRS})
-        target_link_libraries(${tgt} PRIVATE ${FFMPEG_LIBRARIES})
+        target_compile_definitions(${tgt} PUBLIC TWINCAST_HAS_FFMPEG)
+        target_include_directories(${tgt} PUBLIC ${FFMPEG_INCLUDE_DIRS})
+        target_link_directories(${tgt} PUBLIC ${FFMPEG_LIBRARY_DIRS})
+        target_link_libraries(${tgt} PUBLIC ${FFMPEG_LIBRARIES})
     endif()
     if(WIN32)
-        target_link_libraries(${tgt} PRIVATE ole32 ws2_32)
+        target_link_libraries(${tgt} PUBLIC ole32 ws2_32)
     elseif(APPLE)
         find_library(AUDIOTOOLBOX_FW AudioToolbox)
         find_library(COREAUDIO_FW CoreAudio)
-        target_link_libraries(${tgt} PRIVATE ${AUDIOTOOLBOX_FW} ${COREAUDIO_FW} pthread)
+        target_link_libraries(${tgt} PUBLIC ${AUDIOTOOLBOX_FW} ${COREAUDIO_FW} pthread)
     else()
-        target_link_libraries(${tgt} PRIVATE pthread)
+        target_link_libraries(${tgt} PUBLIC pthread)
         if(PULSE_FOUND)
-            target_include_directories(${tgt} PRIVATE ${PULSE_INCLUDE_DIRS})
-            target_link_libraries(${tgt} PRIVATE ${PULSE_LIBRARIES})
+            target_include_directories(${tgt} PUBLIC ${PULSE_INCLUDE_DIRS})
+            target_link_libraries(${tgt} PUBLIC ${PULSE_LIBRARIES})
         endif()
     endif()
 endfunction()
 
-add_executable(twincast-engine engine/main.cpp ${ENGINE_CORE_SRCS})
-twincast_configure_target(twincast-engine)
+add_library(twincast-core STATIC ${ENGINE_CORE_SRCS})
+twincast_configure_target(twincast-core)
+
+add_executable(twincast-engine engine/main.cpp)
+target_link_libraries(twincast-engine PRIVATE twincast-core)
 
 if(BUILD_DESKTOP_QT)
     add_subdirectory(desktop-qt)
@@ -104,8 +107,8 @@ endif()
 if(BUILD_TESTS)
     enable_testing()
     foreach(tname test_phase2_integration test_phase3_4 test_phase5_8 test_phase9_11 test_soak_endurance test_audit_verification test_protocols_rtp_opus)
-        add_executable(${tname} tests/integration/${tname}.cpp ${ENGINE_CORE_SRCS})
-        twincast_configure_target(${tname})
+        add_executable(${tname} tests/integration/${tname}.cpp)
+        target_link_libraries(${tname} PRIVATE twincast-core)
         add_test(NAME ${tname} COMMAND ${tname})
     endforeach()
 endif()

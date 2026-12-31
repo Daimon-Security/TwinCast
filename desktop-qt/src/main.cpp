@@ -9,7 +9,7 @@ int main(int argc, char* argv[]) {
     app.setOrganizationName("TwinCast");
     app.setApplicationName("TwinCast Radio Suite Pro");
     app.setApplicationVersion("4.2.0");
-    app.setWindowIcon(QIcon(":/icons/twincast.svg"));
+    app.setWindowIcon(QIcon(":/icons/twincast-256.png"));
 
     EngineClient engineClient;
     engineClient.connectToEngine("http://127.0.0.1:8080");

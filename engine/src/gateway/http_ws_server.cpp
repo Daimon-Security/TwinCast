@@ -1,17 +1,22 @@
 #include "twincast/gateway/http_ws_server.hpp"
 
-#include <arpa/inet.h>
 #include <cerrno>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <netinet/in.h>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 #include <sstream>
+#ifdef _WIN32
+#include <windows.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
+#endif
 
 namespace twincast::gateway {
 
@@ -102,17 +107,27 @@ std::string random_token_hex(size_t bytes = 24) {
     return out;
 }
 
-bool send_all(int fd, const char* data, size_t len) {
+#ifdef _WIN32
+constexpr int kSendFlags = 0;
+constexpr int kShutRdWr = SD_BOTH;
+inline void close_socket(twincast::gateway::SocketHandle s) { ::closesocket(s); }
+#else
+constexpr int kSendFlags = MSG_NOSIGNAL;
+constexpr int kShutRdWr = SHUT_RDWR;
+inline void close_socket(twincast::gateway::SocketHandle s) { ::close(s); }
+#endif
+
+bool send_all(twincast::gateway::SocketHandle fd, const char* data, size_t len) {
     size_t sent = 0;
     while (sent < len) {
-        ssize_t n = ::send(fd, data + sent, len - sent, MSG_NOSIGNAL);
+        auto n = ::send(fd, data + sent, static_cast<int>(len - sent), kSendFlags);
         if (n <= 0) return false;
         sent += static_cast<size_t>(n);
     }
     return true;
 }
 
-bool send_ws_frame(int fd, const std::string& payload) {
+bool send_ws_frame(twincast::gateway::SocketHandle fd, const std::string& payload) {
     std::vector<unsigned char> frame;
     frame.push_back(0x81); // FIN + Text
     const size_t len = payload.size();
@@ -149,10 +164,10 @@ bool HttpWsServer::start(uint16_t port) {
     port_ = port;
     plugins_.scan_plugins();
     listen_fd_ = ::socket(AF_INET, SOCK_STREAM, 0);
-    if (listen_fd_ < 0) return false;
+    if (listen_fd_ == kInvalidSocket) return false;
 
     int opt = 1;
-    setsockopt(listen_fd_, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    setsockopt(listen_fd_, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&opt), sizeof(opt));
 
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
@@ -160,14 +175,14 @@ bool HttpWsServer::start(uint16_t port) {
     addr.sin_port = htons(port_);
 
     if (::bind(listen_fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) < 0) {
-        ::close(listen_fd_);
-        listen_fd_ = -1;
+        close_socket(listen_fd_);
+        listen_fd_ = kInvalidSocket;
         return false;
     }
 
     if (::listen(listen_fd_, 64) < 0) {
-        ::close(listen_fd_);
-        listen_fd_ = -1;
+        close_socket(listen_fd_);
+        listen_fd_ = kInvalidSocket;
         return false;
     }
 
@@ -183,16 +198,16 @@ bool HttpWsServer::start(uint16_t port) {
 
 void HttpWsServer::stop() {
     if (!running_.exchange(false)) return;
-    if (listen_fd_ >= 0) {
-        ::shutdown(listen_fd_, SHUT_RDWR);
-        ::close(listen_fd_);
-        listen_fd_ = -1;
+    if (listen_fd_ != kInvalidSocket) {
+        ::shutdown(listen_fd_, kShutRdWr);
+        close_socket(listen_fd_);
+        listen_fd_ = kInvalidSocket;
     }
     {
         std::lock_guard lock(ws_mutex_);
-        for (int fd : ws_clients_) {
-            ::shutdown(fd, SHUT_RDWR);
-            ::close(fd);
+        for (SocketHandle fd : ws_clients_) {
+            ::shutdown(fd, kShutRdWr);
+            close_socket(fd);
         }
         ws_clients_.clear();
     }
@@ -204,8 +219,8 @@ void HttpWsServer::accept_loop() {
     while (running_.load()) {
         sockaddr_in cli{};
         socklen_t clen = sizeof(cli);
-        int fd = ::accept(listen_fd_, reinterpret_cast<sockaddr*>(&cli), &clen);
-        if (fd < 0) {
+        SocketHandle fd = ::accept(listen_fd_, reinterpret_cast<sockaddr*>(&cli), &clen);
+        if (fd == kInvalidSocket) {
             if (!running_.load()) break;
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
@@ -214,11 +229,11 @@ void HttpWsServer::accept_loop() {
     }
 }
 
-void HttpWsServer::handle_client(int client_fd) {
+void HttpWsServer::handle_client(SocketHandle client_fd) {
     char buf[16384];
-    ssize_t n = ::recv(client_fd, buf, sizeof(buf) - 1, 0);
+    auto n = ::recv(client_fd, buf, static_cast<int>(sizeof(buf) - 1), 0);
     if (n <= 0) {
-        ::close(client_fd);
+        close_socket(client_fd);
         return;
     }
     buf[n] = '\0';
@@ -226,7 +241,7 @@ void HttpWsServer::handle_client(int client_fd) {
 
     auto hdr_end = req.find("\r\n\r\n");
     if (hdr_end == std::string::npos) {
-        ::close(client_fd);
+        close_socket(client_fd);
         return;
     }
     std::string headers = req.substr(0, hdr_end);
@@ -240,7 +255,7 @@ void HttpWsServer::handle_client(int client_fd) {
         content_len = static_cast<size_t>(std::stoul(headers.substr(cl_pos + 15)));
     }
     while (body.size() < content_len) {
-        ssize_t r = ::recv(client_fd, buf, sizeof(buf), 0);
+        auto r = ::recv(client_fd, buf, static_cast<int>(sizeof(buf)), 0);
         if (r <= 0) break;
         body.append(buf, static_cast<size_t>(r));
     }
@@ -274,21 +289,21 @@ void HttpWsServer::handle_client(int client_fd) {
                 }
                 // Keep socket open until client disconnects
                 char tmp[256];
-                while (running_.load() && ::recv(client_fd, tmp, sizeof(tmp), 0) > 0) {}
+                while (running_.load() && ::recv(client_fd, tmp, static_cast<int>(sizeof(tmp)), 0) > 0) {}
                 {
                     std::lock_guard lock(ws_mutex_);
                     ws_clients_.erase(std::remove(ws_clients_.begin(), ws_clients_.end(), client_fd), ws_clients_.end());
                 }
             }
         }
-        ::close(client_fd);
+        close_socket(client_fd);
         return;
     }
 
     if (method == "OPTIONS") {
         std::string resp = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET,POST,DELETE,OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type,Authorization\r\n\r\n";
         send_all(client_fd, resp.data(), resp.size());
-        ::close(client_fd);
+        close_socket(client_fd);
         return;
     }
 
@@ -306,7 +321,7 @@ void HttpWsServer::handle_client(int client_fd) {
                 std::string r401 = "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: " +
                                    std::to_string(err401.size()) + "\r\n\r\n" + err401;
                 send_all(client_fd, r401.data(), r401.size());
-                ::close(client_fd);
+                close_socket(client_fd);
                 return;
             }
         } else if (require_auth_.load() && path != "/api/v1/health") {
@@ -314,7 +329,7 @@ void HttpWsServer::handle_client(int client_fd) {
             std::string r401 = "HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: " +
                                std::to_string(err401.size()) + "\r\n\r\n" + err401;
             send_all(client_fd, r401.data(), r401.size());
-            ::close(client_fd);
+            close_socket(client_fd);
             return;
         }
         int code = 200;
@@ -326,7 +341,7 @@ void HttpWsServer::handle_client(int client_fd) {
                            "Cache-Control: no-store\r\n"
                            "Content-Length: " + std::to_string(json.size()) + "\r\n\r\n" + json;
         send_all(client_fd, resp.data(), resp.size());
-        ::close(client_fd);
+        close_socket(client_fd);
         return;
     }
 
@@ -335,7 +350,7 @@ void HttpWsServer::handle_client(int client_fd) {
     if (path.find("..") != std::string::npos) {
         std::string r403 = "HTTP/1.1 403 Forbidden\r\nContent-Length: 9\r\n\r\nForbidden";
         send_all(client_fd, r403.data(), r403.size());
-        ::close(client_fd);
+        close_socket(client_fd);
         return;
     }
 
@@ -343,7 +358,7 @@ void HttpWsServer::handle_client(int client_fd) {
     if (!std::filesystem::exists(file_path) || !std::filesystem::is_regular_file(file_path)) {
         std::string r404 = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nNot Found";
         send_all(client_fd, r404.data(), r404.size());
-        ::close(client_fd);
+        close_socket(client_fd);
         return;
     }
 
@@ -353,7 +368,7 @@ void HttpWsServer::handle_client(int client_fd) {
                       "\r\nContent-Length: " + std::to_string(content.size()) + "\r\n\r\n";
     send_all(client_fd, hdr.data(), hdr.size());
     send_all(client_fd, content.data(), content.size());
-    ::close(client_fd);
+    close_socket(client_fd);
 }
 
 void HttpWsServer::broadcast_ws_event(const std::string& event_name, const std::string& payload_json) {
@@ -361,7 +376,7 @@ void HttpWsServer::broadcast_ws_event(const std::string& event_name, const std::
     std::lock_guard lock(ws_mutex_);
     for (auto it = ws_clients_.begin(); it != ws_clients_.end();) {
         if (!send_ws_frame(*it, msg)) {
-            ::close(*it);
+            close_socket(*it);
             it = ws_clients_.erase(it);
         } else {
             ++it;
@@ -371,6 +386,35 @@ void HttpWsServer::broadcast_ws_event(const std::string& event_name, const std::
 
 SystemMetrics HttpWsServer::read_system_metrics() {
     SystemMetrics m;
+#ifdef _WIN32
+    auto ft_to_u64 = [](const FILETIME& ft) -> uint64_t {
+        return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+    };
+    FILETIME idle_ft{}, kernel_ft{}, user_ft{};
+    if (GetSystemTimes(&idle_ft, &kernel_ft, &user_ft)) {
+        uint64_t idle_all = ft_to_u64(idle_ft);
+        uint64_t total = ft_to_u64(kernel_ft) + ft_to_u64(user_ft);
+        if (prev_cpu_total_ > 0 && total > prev_cpu_total_) {
+            uint64_t dt = total - prev_cpu_total_;
+            uint64_t di = idle_all - prev_cpu_idle_;
+            m.cpu_percent = 100.0 * static_cast<double>(dt - di) / static_cast<double>(dt);
+        }
+        prev_cpu_total_ = total;
+        prev_cpu_idle_ = idle_all;
+    }
+
+    MEMORYSTATUSEX mem_st{};
+    mem_st.dwLength = sizeof(mem_st);
+    if (GlobalMemoryStatusEx(&mem_st)) {
+        m.ram_percent = static_cast<double>(mem_st.dwMemoryLoad);
+    }
+
+    std::error_code ec;
+    auto si = std::filesystem::space(".", ec);
+    if (!ec && si.capacity > 0) {
+        m.disk_percent = 100.0 * static_cast<double>(si.capacity - si.available) / static_cast<double>(si.capacity);
+    }
+#else
     // CPU from /proc/stat
     std::ifstream proc_stat("/proc/stat");
     std::string cpu_lbl;
@@ -407,6 +451,7 @@ SystemMetrics HttpWsServer::read_system_metrics() {
         uint64_t used = vfs.f_blocks - vfs.f_bfree;
         m.disk_percent = 100.0 * static_cast<double>(used) / static_cast<double>(vfs.f_blocks);
     }
+#endif
     return m;
 }
 
