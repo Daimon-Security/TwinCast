@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TwinCast Radio Suite Pro — Automatización Radial 24/7</title>
+  <title>TwinCast Radio Suite Pro — Automatización Radial Open Source 24/7</title>
   <link rel="icon" type="image/svg+xml" href="twincast.svg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -11,81 +11,102 @@
   <header class="nav">
     <div class="container nav-inner">
       <div class="brand">
-        <img src="twincast.svg" alt="TwinCast" width="30" height="30" />
+        <img src="twincast.svg" alt="TwinCast Logo" width="32" height="32" />
         <span>TwinCast Radio Suite Pro</span>
       </div>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="Navegación principal">
         <a href="#benefits">Beneficios</a>
-        <a href="#modules">Módulos</a>
+        <a href="#modules">Arquitectura</a>
         <a href="#downloads">Descargas</a>
         <a href="#donate" class="nav-cta">Apoyar Proyecto</a>
-        <a href="https://github.com/Daimon-Security/TwinCast" target="_blank">GitHub</a>
+        <a href="https://github.com/Daimon-Security/TwinCast" target="_blank" rel="noopener">GitHub</a>
       </nav>
     </div>
   </header>
 
   <section class="hero">
-    <div class="container">
-      <div class="live-pill"><span class="pulse-dot"></span> CONTINUIDAD BROADCAST 24/7 • OPEN SOURCE MIT</div><br/>
-      <img class="hero-logo" src="twincast.svg" alt="TwinCast Logo" />
-      <h1>Automatización Radial <span>Sin Límites</span></h1>
-      <p>Motor de audio nativo en <strong>C++23</strong> desacoplado de la consola <strong>Qt 6 / QML</strong> y control remoto Web. Diseñado para emisoras que no pueden permitirse un segundo de silencio al aire.</p>
-      <div class="badges">
-        <span class="badge green">Licencia MIT</span>
-        <span class="badge purple">C++23 + Qt 6 / QML</span>
-        <span class="badge">Crossfade Real 2-Decks</span>
-        <span class="badge">Bus PFL Independiente</span>
-        <span class="badge">RTP • Opus • SRT • RTMP • QPSK</span>
-      </div>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/Daimon-Security/TwinCast/releases" target="_blank">Descargar Instaladores</a>
-        <a class="btn" href="https://github.com/Daimon-Security/TwinCast" target="_blank">Explorar Código Fuente</a>
+    <div class="container hero-grid">
+      <div>
+        <div class="live-pill"><span class="pulse-dot"></span> BROADCAST AUTOMATION 24/7 • MIT OPEN SOURCE</div>
+        <h1>La Consola Radial que <span>Nunca Se Detiene</span></h1>
+        <p class="hero-lead">Motor de audio en tiempo real escrito en <strong>C++23</strong>, desacoplado de la consola nativa <strong>Qt 6 / QML</strong> y control remoto Web. Cero licencias, cero cortes al aire.</p>
+        <div class="badges">
+          <span class="badge green">Licencia MIT</span>
+          <span class="badge purple">C++23 + Qt 6 / QML</span>
+          <span class="badge">Crossfade Real 2-Decks</span>
+          <span class="badge">Bus PFL Independiente</span>
+          <span class="badge">RTP • Opus • SRT • RTMP • QPSK</span>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/Daimon-Security/TwinCast/releases" target="_blank" rel="noopener">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Descargar Instaladores
+          </a>
+          <a class="btn" href="https://github.com/Daimon-Security/TwinCast" target="_blank" rel="noopener">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Código Fuente
+          </a>
+        </div>
       </div>
 
-      <div class="hero-visualizer">
-        <div class="vis-head">
-          <span>AIR MASTER BUS • 44.1 kHz STEREO FLOAT32</span>
-          <span>FFTW3 24-BAND REAL-TIME MONITOR</span>
+      <div class="console-widget" aria-label="Simulador interactivo de telemetría AIR">
+        <div class="cw-top">
+          <span class="cw-onair" id="demoState">EN AIRE • 44.1 kHz</span>
+          <span class="cw-stats" id="demoDb">Peak: -3.2 dB • RMS: -14.0 dB</span>
         </div>
-        <canvas id="heroSpectrum" width="740" height="64"></canvas>
+        <canvas id="heroSpectrum" width="460" height="92"></canvas>
+        <div class="cw-controls">
+          <button class="cw-btn active" onclick="setDemoMode('normal', this)">Emisión AUTO</button>
+          <button class="cw-btn" onclick="setDemoMode('segue', this)">Crossfade SEGUE</button>
+          <button class="cw-btn" onclick="setDemoMode('cart', this)">Disparo Cartuchera</button>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="benefits">
     <div class="container">
-      <h2>¿Por qué elegir TwinCast Radio Suite Pro?</h2>
-      <p class="section-sub">Ventajas reales frente a automatizadores propietarios costosos o reproductores convencionales.</p>
-      <div class="grid-3">
-        <div class="card reveal">
-          <div class="card-icon">24/7</div>
-          <h3>Cero Cortes por Fallo de UI</h3>
-          <p>El motor <code>twincast-engine</code> corre como servicio independiente. Si cierras la ventana o se desconecta un operador remoto, la radio sigue al aire sin interrupciones.</p>
+      <h2>¿Por qué migrar tu emisora a TwinCast?</h2>
+      <p class="section-sub">Diseñado con estándares de ingeniería broadcast para operar sin supervisión ni costos de licencia.</p>
+      <div class="bento-grid">
+        <div class="bento-card span-2 reveal">
+          <div class="bento-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          </div>
+          <h3>Continuidad Real 24/7 Desacoplada</h3>
+          <p>El servicio <code>twincast-engine</code> ejecuta la decodificación, mezcla, automatización y grabación de forma autónoma. Si la interfaz gráfica se cierra o se pierde la red remota, la transmisión al aire continúa intacta y con recuperación automática en SQLite WAL.</p>
         </div>
-        <div class="card reveal">
-          <div class="card-icon">≈</div>
+
+        <div class="bento-card reveal">
+          <div class="bento-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h3l3-7 4 14 3-7h7"/></svg>
+          </div>
           <h3>Crossfade Real &amp; Bus PFL Aislado</h3>
-          <p>Transiciones <code>SEGUE</code> superponiendo dos pistas con rampas suaves y preescucha <code>CUE / PFL</code> completamente aislada de la salida principal <code>ON AIR</code>.</p>
+          <p>Transiciones <code>SEGUE</code> superponiendo dos decks con rampas suaves y bus de preescucha <code>CUE / PFL</code> independiente que jamás contamina la salida al aire.</p>
         </div>
-        <div class="card reveal">
-          <div class="card-icon">⚡</div>
+
+        <div class="bento-card reveal">
+          <div class="bento-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
           <h3>Auto-Failover Ante Silencio</h3>
-          <p>Detección continua de silencio configurable en dBFS que conmuta automáticamente a la fuente de respaldo y registra el incidente en auditoría.</p>
+          <p>Monitor continuo en dBFS que detecta silencio prolongado y conmuta automáticamente hacia tu enlace de respaldo registrando auditoría.</p>
         </div>
-        <div class="card reveal">
-          <div class="card-icon">♫</div>
+
+        <div class="bento-card reveal">
+          <div class="bento-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
           <h3>Rotación Inteligente (6 Reglas)</h3>
-          <p>Rotación por categoría, ventana anti-repetición por horas, separación de artista, inserción automática de IDs, control de nuevos lanzamientos y normalización <em>loudness</em>.</p>
+          <p>Rotación por categoría, ventana anti-repetición, separación de artista, ID automático, nuevos lanzamientos y normalización <em>loudness</em>.</p>
         </div>
-        <div class="card reveal">
-          <div class="card-icon">∞</div>
-          <h3>100% Libre y Multiestación</h3>
-          <p>Sin licencias por PC, sin dongles USB ni límites de estaciones. Administra múltiples emisoras con bibliotecas, relojes y pautas independientes bajo licencia MIT.</p>
-        </div>
-        <div class="card reveal">
-          <div class="card-icon">🔒</div>
-          <h3>Control Remoto LAN/WAN Seguro</h3>
-          <p>API REST + WebSocket en tiempo real protegida con tokens SHA-256 y roles RBAC (<code>admin</code>, <code>operator</code>, <code>auditor</code>), además de carpetas compartidas SMB idempotentes.</p>
+
+        <div class="bento-card reveal">
+          <div class="bento-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3>100% Open Source &amp; RBAC Seguro</h3>
+          <p>Sin licencias por estación ni límites artificiales. Control remoto REST + WebSocket con tokens SHA-256 y roles <code>admin</code>, <code>operator</code> y <code>auditor</code>.</p>
         </div>
       </div>
     </div>
@@ -93,39 +114,34 @@
 
   <section id="modules">
     <div class="container">
-      <h2>Explora la Arquitectura</h2>
-      <p class="section-sub">Cada módulo está conectado de extremo a extremo al motor C++23 y persistencia SQLite WAL.</p>
+      <h2>Arquitectura Modular</h2>
+      <p class="section-sub">Cada pantalla está conectada de extremo a extremo al motor C++23 y SQLite WAL.</p>
       <div class="tabs-bar">
         <button class="tab-btn active" onclick="openTab('tabEngine', this)">Motor de Audio</button>
         <button class="tab-btn" onclick="openTab('tabProtocols', this)">Protocolos &amp; Enlaces</button>
         <button class="tab-btn" onclick="openTab('tabApi', this)">API REST &amp; WebSocket</button>
         <button class="tab-btn" onclick="openTab('tabBuild', this)">Compilación CMake</button>
       </div>
-
       <div id="tabEngine" class="tab-panel active">
-        <h3>AudioEngine + DSP + Grabación</h3>
-        <p style="color:var(--text-sec)">Decodificación WAV/MP3/FLAC/OGG, ring buffers lock-free SPSC, mezcla de 10 canales, cartuchera polifónica de 8 voces y grabación directa del bus AIR en WAV y MP3 (LAME).</p>
+        <h3>AudioEngine + DSP + Grabación WAV/MP3</h3>
+        <p style="color:var(--text-sec)">Decodificación WAV/MP3/FLAC/OGG, ring buffers lock-free SPSC, mezclador de 10 canales, cartuchera polifónica de 8 voces y grabación directa del bus AIR.</p>
         <pre><code>Backends nativos: WASAPI (Windows) • CoreAudio (macOS) • PulseAudio (Linux) • RealtimePCM (Headless)</code></pre>
       </div>
-
       <div id="tabProtocols" class="tab-panel">
-        <h3>Ingesta de Enlaces y Satélite</h3>
-        <p style="color:var(--text-sec)">Soporte de conmutación <code>CUE</code>, <code>SWAP TO AIR</code>, <code>TO AIR</code> y <code>STANDBY</code> con recepción real de audio en red.</p>
-        <pre><code>POST /api/v1/sources/connect { "source_id": "src_ip_studio2", "protocol": "rtp_opus", "port": 5004 }
-Protocolos: RTP + Opus (libopus) • TCP PCM • PulseAudio Capture • SRT (libsrt) • RTMP (FFmpeg) • QPSK UDP</code></pre>
+        <h3>Ingesta IP y Satélite</h3>
+        <p style="color:var(--text-sec)">Conmutación controlada <code>CUE</code>, <code>SWAP TO AIR</code>, <code>TO AIR</code> y <code>STANDBY</code> con recepción real de audio en red.</p>
+        <pre><code>Protocolos: RTP + Opus (libopus) • TCP PCM • PulseAudio Capture • SRT (libsrt) • RTMP (FFmpeg) • QPSK UDP</code></pre>
       </div>
-
       <div id="tabApi" class="tab-panel">
-        <h3>Command Gateway &amp; Telemetría 15 Hz</h3>
-        <p style="color:var(--text-sec)">Control total desde clientes Qt 6, consola web o automatizaciones externas mediante tokens RBAC.</p>
+        <h3>Command Gateway &amp; Telemetría en Tiempo Real</h3>
+        <p style="color:var(--text-sec)">Integración total para clientes Qt 6, consola Web y automatización por carpetas compartidas SMB.</p>
         <pre><code>GET  /api/v1/status | /playlist | /sources | /commercials | /recordings
 POST /api/v1/playback/{play,pause,stop,next,fade,segue,stop-after-current}
 WS   /ws -> engine.telemetry (Peak/RMS, FFT 24 bandas, CPU/RAM/Disco)</code></pre>
       </div>
-
       <div id="tabBuild" class="tab-panel">
         <h3>Compilación Multiplataforma</h3>
-        <p style="color:var(--text-sec)">Compila el motor, la interfaz nativa Qt 6 / QML y las 8 suites de pruebas automatizadas.</p>
+        <p style="color:var(--text-sec)">Compila el motor, la consola nativa Qt 6 / QML y las 8 suites de pruebas automatizadas.</p>
         <pre><code>cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure</code></pre>
@@ -135,18 +151,18 @@ ctest --test-dir build --output-on-failure</code></pre>
 
   <section id="downloads">
     <div class="container">
-      <h2>Instaladores y Paquetes</h2>
-      <p class="section-sub">Descarga las compilaciones oficiales generadas por GitHub Actions.</p>
-      <div class="grid-3">
-        <div class="card reveal">
+      <h2>Instaladores y Paquetes Multiplataforma</h2>
+      <p class="section-sub">Generados automáticamente en GitHub Actions para producción en estudio.</p>
+      <div class="bento-grid">
+        <div class="bento-card reveal">
           <h3>Windows 10 / 11 (x64)</h3>
-          <p><code>TwinCast-Setup.exe</code> (instalador NSIS con accesos directos) y <code>TwinCast-Windows-x64.zip</code> portable con Qt 6 y WASAPI.</p>
+          <p><code>TwinCast-Setup.exe</code> (NSIS con accesos directos) y <code>TwinCast-Windows-x64.zip</code> portable con WASAPI y Qt 6.</p>
         </div>
-        <div class="card reveal">
+        <div class="bento-card reveal">
           <h3>Linux (x64)</h3>
-          <p><code>TwinCast.deb</code> (Debian/Ubuntu), <code>TwinCast.AppImage</code> y <code>TwinCast-Linux-x64.zip</code> portable.</p>
+          <p><code>TwinCast.deb</code>, <code>TwinCast.AppImage</code> y <code>TwinCast-Linux-x64.zip</code> portable con PulseAudio.</p>
         </div>
-        <div class="card reveal">
+        <div class="bento-card reveal">
           <h3>macOS (ARM64 &amp; x64)</h3>
           <p><code>TwinCast-macOS-ARM64.dmg</code>, <code>TwinCast-macOS-x64.dmg</code> y ZIPs portables con CoreAudio nativo.</p>
         </div>
@@ -156,44 +172,70 @@ ctest --test-dir build --output-on-failure</code></pre>
 
   <section id="donate">
     <div class="container">
-      <div class="donate-box reveal">
-        <h2>Apoya el Desarrollo Open Source</h2>
-        <p class="section-sub" style="margin-bottom:18px;">Si TwinCast impulsa tu radio o estudio, tu aporte mantiene vivo el desarrollo de nuevas funciones y drivers.</p>
+      <div class="donate-hub reveal">
+        <h2>Impulsa TwinCast Radio Suite Pro</h2>
+        <p class="section-sub" style="margin-bottom:22px;">Proyecto 100% libre y gratuito bajo licencia MIT. Tu donativo financia pruebas en hardware broadcast, drivers ASIO/QPSK y mantenimiento continuo.</p>
 
-        <div class="amt-pills">
-          <span style="font-size:13px;color:var(--text-sec);font-weight:600;">Monto sugerido PayPal:</span>
-          <button class="amt-pill" onclick="setAmount(5, this)">$5 USD</button>
-          <button class="amt-pill active" onclick="setAmount(15, this)">$15 USD</button>
-          <button class="amt-pill" onclick="setAmount(50, this)">$50 USD</button>
-          <button class="amt-pill" onclick="setAmount(0, this)">Monto Libre</button>
+        <div class="tier-grid" role="group" aria-label="Seleccionar monto de donativo">
+          <button class="tier-btn" onclick="setTier(5, 'Impulsa correcciones rápidas', this)">
+            <strong>$5 USD</strong>
+            <span>Café de estudio</span>
+          </button>
+          <button class="tier-btn active" onclick="setTier(15, 'Mantiene servidores y CI/CD', this)">
+            <strong>$15 USD</strong>
+            <span>Soporte técnico</span>
+          </button>
+          <button class="tier-btn" onclick="setTier(50, 'Financia nuevos drivers y protocolos', this)">
+            <strong>$50 USD</strong>
+            <span>Impulso broadcast</span>
+          </button>
+          <button class="tier-btn" onclick="setTier(0, 'Aporta el monto que prefieras', this)">
+            <strong>Libre</strong>
+            <span>Patrocinador</span>
+          </button>
         </div>
 
-        <div class="donate-grid">
+        <div class="donate-cards">
           <div class="wallet-card">
             <div class="wallet-head">
-              <strong>PayPal</strong>
-              <span class="wallet-tag">Tarjeta / Saldo</span>
+              <div class="wallet-title">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                PayPal
+              </div>
+              <span class="wallet-tag" id="tierNote">Mantiene servidores y CI/CD</span>
             </div>
             <div class="wallet-addr" id="ppDisplay">https://paypal.me/xtrematelco/15</div>
-            <a id="ppLink" class="btn btn-primary" style="justify-content:center;" href="https://paypal.me/xtrematelco/15" target="_blank">Donar $15 USD vía PayPal</a>
+            <a id="ppLink" class="btn btn-primary" href="https://paypal.me/xtrematelco/15" target="_blank" rel="noopener">Donar $15 USD vía PayPal</a>
           </div>
 
           <div class="wallet-card">
             <div class="wallet-head">
-              <strong>Ethereum (ETH / EVM)</strong>
-              <span class="wallet-tag">ERC-20 / Base / Arbitrum</span>
+              <div class="wallet-title">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" aria-hidden="true"><polygon points="12 2 5 12 12 16 19 12 12 2"/><polygon points="5 14 12 22 19 14 12 18 5 14"/></svg>
+                Ethereum (ETH / EVM)
+              </div>
+              <span class="wallet-tag">ERC-20 / Base / ARB</span>
             </div>
             <div class="wallet-addr" id="ethAddr">0xa6675ae84224b28dbcc7ec1cff65fab497b7a360</div>
-            <button class="copy-btn" onclick="copyWallet('ethAddr', this)">Copiar Dirección ETH</button>
+            <button class="copy-btn" onclick="copyWallet('ethAddr', 'Ethereum', this)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copiar Dirección ETH
+            </button>
           </div>
 
           <div class="wallet-card">
             <div class="wallet-head">
-              <strong>Solana (SOL)</strong>
-              <span class="wallet-tag">SPL / USDC-SOL</span>
+              <div class="wallet-title">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                Solana (SOL)
+              </div>
+              <span class="wallet-tag">SOL / USDC-SPL</span>
             </div>
             <div class="wallet-addr" id="solAddr">BAf6qx9wf9Qsx8rqb2tgfxwLB8SpUPtBN6W9NJstTEeq</div>
-            <button class="copy-btn" onclick="copyWallet('solAddr', this)">Copiar Dirección SOL</button>
+            <button class="copy-btn" onclick="copyWallet('solAddr', 'Solana', this)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copiar Dirección SOL
+            </button>
           </div>
         </div>
       </div>
@@ -204,35 +246,56 @@ ctest --test-dir build --output-on-failure</code></pre>
     <p>TwinCast Radio Suite Pro &copy; 2026 &mdash; Licencia MIT &mdash; <a href="https://github.com/Daimon-Security/TwinCast">github.com/Daimon-Security/TwinCast</a></p>
   </footer>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script>
-    // Animated Hero Spectrum Visualizer
+    let demoMode = "normal";
+    function setDemoMode(mode, btn) {
+      demoMode = mode;
+      document.querySelectorAll(".cw-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const lbl = document.getElementById("demoState");
+      const db = document.getElementById("demoDb");
+      if (mode === "segue") {
+        lbl.textContent = "CROSSFADE 2-DECKS • 1.2s";
+        db.textContent = "Peak: -2.1 dB • RMS: -11.4 dB";
+      } else if (mode === "cart") {
+        lbl.textContent = "CARTUCHERA + AIR MIX";
+        db.textContent = "Peak: -1.4 dB • RMS: -10.2 dB";
+      } else {
+        lbl.textContent = "EN AIRE • 44.1 kHz";
+        db.textContent = "Peak: -3.2 dB • RMS: -14.0 dB";
+      }
+    }
+
     (function () {
       const c = document.getElementById("heroSpectrum");
       if (!c) return;
       const ctx = c.getContext("2d");
-      const bars = 48;
+      const bars = 36;
       const heights = new Array(bars).fill(0.2);
       let t = 0;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       function frame() {
-        t += 0.06;
+        t += demoMode === "cart" ? 0.11 : (demoMode === "segue" ? 0.08 : 0.055);
         ctx.clearRect(0, 0, c.width, c.height);
         const bw = c.width / bars;
         for (let i = 0; i < bars; i++) {
-          const target = 0.22 + 0.55 * Math.abs(Math.sin(t + i * 0.28) * Math.cos(t * 0.6 - i * 0.14));
-          heights[i] += (target - heights[i]) * 0.22;
-          const bh = Math.max(4, heights[i] * (c.height - 8));
+          const boost = demoMode === "cart" ? 0.2 : (demoMode === "segue" ? 0.12 : 0.0);
+          const target = reduced ? 0.45 : Math.min(0.95, 0.2 + boost + 0.58 * Math.abs(Math.sin(t + i * 0.32) * Math.cos(t * 0.55 - i * 0.15)));
+          heights[i] += (target - heights[i]) * 0.24;
+          const bh = Math.max(4, heights[i] * (c.height - 10));
           const grad = ctx.createLinearGradient(0, c.height - bh, 0, c.height);
-          grad.addColorStop(0, i > 34 ? "#A78BFA" : "#22D3EE");
+          grad.addColorStop(0, i > 26 ? "#A78BFA" : "#22D3EE");
           grad.addColorStop(1, "#8B5CF6");
           ctx.fillStyle = grad;
-          ctx.fillRect(i * bw + 2, c.height - bh, Math.max(3, bw - 4), bh);
+          ctx.fillRect(i * bw + 2, c.height - bh, Math.max(4, bw - 4), bh);
         }
-        requestAnimationFrame(frame);
+        if (!reduced) requestAnimationFrame(frame);
       }
       frame();
     })();
 
-    // Module Tabs
     function openTab(id, btn) {
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -240,10 +303,10 @@ ctest --test-dir build --output-on-failure</code></pre>
       btn.classList.add("active");
     }
 
-    // Interactive PayPal Amount Selector
-    function setAmount(amt, btn) {
-      document.querySelectorAll(".amt-pill").forEach(p => p.classList.remove("active"));
+    function setTier(amt, note, btn) {
+      document.querySelectorAll(".tier-btn").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
+      document.getElementById("tierNote").textContent = note;
       const url = amt > 0 ? `https://paypal.me/xtrematelco/${amt}` : "https://paypal.me/xtrematelco";
       document.getElementById("ppDisplay").textContent = url;
       const link = document.getElementById("ppLink");
@@ -251,21 +314,25 @@ ctest --test-dir build --output-on-failure</code></pre>
       link.textContent = amt > 0 ? `Donar $${amt} USD vía PayPal` : "Donar Monto Libre vía PayPal";
     }
 
-    // Copy Wallet Feedback
-    function copyWallet(id, btn) {
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function copyWallet(id, net, btn) {
       const txt = document.getElementById(id).textContent;
       navigator.clipboard.writeText(txt).then(() => {
-        const orig = btn.textContent;
+        const orig = btn.innerHTML;
         btn.classList.add("copied");
-        btn.textContent = "✓ ¡Dirección Copiada!";
-        setTimeout(() => {
-          btn.classList.remove("copied");
-          btn.textContent = orig;
-        }, 1800);
+        btn.textContent = `Dirección ${net} copiada`;
+        showToast(`Dirección ${net} copiada al portapapeles`);
+        setTimeout(() => { btn.classList.remove("copied"); btn.innerHTML = orig; }, 2000);
       });
     }
 
-    // Scroll Reveal
     const obs = new IntersectionObserver((entries) => {
       entries.forEach(e => { if (e.isIntersecting) e.target.classList.add("visible"); });
     }, { threshold: 0.12 });
