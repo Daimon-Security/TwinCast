@@ -61,6 +61,11 @@ bool DatabaseService::migrate(std::string& out_error) {
             active_source_id TEXT DEFAULT ''
         );
 
+        CREATE TABLE IF NOT EXISTS app_config (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS media_items (
             id TEXT PRIMARY KEY,
             station_id TEXT NOT NULL,
@@ -492,7 +497,17 @@ StationRecord DatabaseService::get_station(const std::string& id) {
 bool DatabaseService::create_station(const StationRecord& st) {
     std::lock_guard lock(mutex_);
     sqlite3_stmt* stmt = nullptr;
-    const char* sql = "INSERT INTO stations (id, name, frequency, network_name, studio_name, timezone, automation_mode, active_source_id) VALUES (?,?,?,?,?,?,?,?)";
+    const char* sql = R"SQL(
+        INSERT INTO stations (id, name, frequency, network_name, studio_name, timezone, automation_mode, active_source_id)
+        VALUES (?,?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET
+            name=excluded.name,
+            frequency=excluded.frequency,
+            network_name=excluded.network_name,
+            studio_name=excluded.studio_name,
+            timezone=excluded.timezone,
+            automation_mode=excluded.automation_mode
+    )SQL";
     if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
     sqlite3_bind_text(stmt, 1, st.id.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(stmt, 2, st.name.c_str(), -1, SQLITE_TRANSIENT);
@@ -505,8 +520,12 @@ bool DatabaseService::create_station(const StationRecord& st) {
     bool ok = sqlite3_step(stmt) == SQLITE_DONE;
     sqlite3_finalize(stmt);
     if (ok) {
-        std::string err;
-        exec_sql("INSERT OR IGNORE INTO rotation_settings (station_id) VALUES ('" + st.id + "');", err);
+        sqlite3_stmt* rstmt = nullptr;
+        if (sqlite3_prepare_v2(db_, "INSERT OR IGNORE INTO rotation_settings (station_id) VALUES (?);", -1, &rstmt, nullptr) == SQLITE_OK) {
+            sqlite3_bind_text(rstmt, 1, st.id.c_str(), -1, SQLITE_TRANSIENT);
+            sqlite3_step(rstmt);
+            sqlite3_finalize(rstmt);
+        }
     }
     return ok;
 }
@@ -585,25 +604,31 @@ MediaItemRecord DatabaseService::get_media_item(const std::string& id) {
     std::lock_guard lock(mutex_);
     MediaItemRecord r;
     sqlite3_stmt* stmt = nullptr;
-    const char* sql = "SELECT id, station_id, file_path, title, artist, album, genre, category, content_type, duration_ms, bitrate, sample_rate, channels, file_status, last_played_ms FROM media_items WHERE id=?";
+    const char* sql = "SELECT id, station_id, file_path, title, artist, album, genre, category, content_type, duration_ms, bitrate, sample_rate, channels, file_status, last_played_ms, is_new_release FROM media_items WHERE id=?";
     if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) == SQLITE_OK) {
         sqlite3_bind_text(stmt, 1, id.c_str(), -1, SQLITE_TRANSIENT);
         if (sqlite3_step(stmt) == SQLITE_ROW) {
-            r.id = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
-            r.station_id = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1));
-            r.file_path = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 2));
-            r.title = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 3));
-            r.artist = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 4));
-            r.album = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 5));
-            r.genre = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 6));
-            r.category = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 7));
-            r.content_type = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 8));
+            auto col = [&](int c) -> std::string {
+                const unsigned char* p = sqlite3_column_text(stmt, c);
+                return p ? reinterpret_cast<const char*>(p) : "";
+            };
+            r.id = col(0);
+            r.station_id = col(1);
+            r.file_path = col(2);
+            r.title = col(3);
+            r.artist = col(4);
+            r.album = col(5);
+            r.genre = col(6);
+            r.category = col(7);
+            r.content_type = col(8);
             r.duration_ms = sqlite3_column_int64(stmt, 9);
             r.bitrate = sqlite3_column_int(stmt, 10);
             r.sample_rate = sqlite3_column_int(stmt, 11);
             r.channels = sqlite3_column_int(stmt, 12);
-            r.file_status = std::filesystem::exists(r.file_path) ? "ok" : "missing";
+            std::error_code ec;
+            r.file_status = std::filesystem::exists(r.file_path, ec) ? "ok" : "missing";
             r.last_played_ms = sqlite3_column_int64(stmt, 14);
+            r.is_new_release = sqlite3_column_int(stmt, 15) != 0;
         }
         sqlite3_finalize(stmt);
     }
@@ -683,28 +708,62 @@ int DatabaseService::verify_media_files(const std::string& station_id) {
     return missing;
 }
 
-int DatabaseService::scan_media_directory(const std::string& station_id, const std::string& dir_path) {
-    if (!std::filesystem::exists(dir_path)) return 0;
+int DatabaseService::scan_media_directory(const std::string& station_id, const std::string& dir_path, const std::string& default_category) {
+    std::string norm_path = dir_path;
+#ifdef _WIN32
+    if (norm_path.rfind("file:///", 0) == 0) norm_path = norm_path.substr(8);
+    else if (norm_path.rfind("file://", 0) == 0) norm_path = norm_path.substr(7);
+#else
+    if (norm_path.rfind("file://", 0) == 0) norm_path = norm_path.substr(7);
+    std::replace(norm_path.begin(), norm_path.end(), '\\', '/');
+#endif
+    std::error_code ec;
+    std::filesystem::path base_p(norm_path);
+    if (!std::filesystem::exists(base_p, ec)) return 0;
+
+    auto to_lower_ascii = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    };
+
     int imported = 0;
-    for (const auto& entry : std::filesystem::directory_iterator(dir_path)) {
-        if (!entry.is_regular_file()) continue;
-        auto ext = entry.path().extension().string();
-        std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+    for (std::filesystem::recursive_directory_iterator it(base_p, std::filesystem::directory_options::skip_permission_denied, ec), end;
+         it != end; it.increment(ec)) {
+        if (ec) continue;
+        const auto& entry = *it;
+        if (!entry.is_regular_file(ec)) continue;
+        std::string ext = to_lower_ascii(entry.path().extension().string());
         if (ext != ".wav" && ext != ".mp3" && ext != ".flac" && ext != ".ogg") continue;
 
         auto probe = audio::AudioDecoder::probe_file(entry.path().string());
         if (!probe.ok) continue;
 
+        // Separate by subfolder category automatically (e.g. Base/Rock/song.mp3 -> "Rock")
+        std::string cat = default_category;
+        std::filesystem::path rel = std::filesystem::relative(entry.path(), base_p, ec);
+        if (!ec && rel.has_parent_path()) {
+            auto first_sub = rel.begin()->string();
+            if (!first_sub.empty() && first_sub != ".") cat = first_sub;
+        }
+
+        std::string ctype = "music";
+        std::string cat_lower = to_lower_ascii(cat);
+        if (cat_lower.find("jingle") != std::string::npos || cat_lower == "id" || cat_lower == "ids") ctype = "jingle";
+        else if (cat_lower.find("comercial") != std::string::npos || cat_lower.find("spot") != std::string::npos || cat_lower.find("pauta") != std::string::npos) ctype = "commercial";
+        else if (cat_lower.find("promo") != std::string::npos) ctype = "promo";
+        else if (cat_lower.find("sfx") != std::string::npos || cat_lower.find("efecto") != std::string::npos) ctype = "sfx";
+
         MediaItemRecord rec;
-        rec.id = "scan_" + entry.path().stem().string();
+        rec.id = "scan_" + std::to_string(std::hash<std::string>{}(entry.path().string()));
         rec.station_id = station_id;
         rec.file_path = entry.path().string();
-        rec.title = entry.path().stem().string();
-        rec.artist = "Biblioteca Local";
-        rec.album = "Importado";
-        rec.genre = "Pop Internacional";
-        rec.category = "Música A";
-        rec.content_type = "music";
+        rec.title = probe.title.empty() ? entry.path().stem().string() : probe.title;
+        rec.artist = probe.artist.empty() ? "Desconocido" : probe.artist;
+        rec.album = probe.album;
+        rec.genre = probe.genre.empty() ? cat : probe.genre;
+        rec.category = cat;
+        rec.content_type = ctype;
         rec.duration_ms = probe.duration_ms;
         rec.sample_rate = static_cast<int>(probe.sample_rate);
         rec.channels = static_cast<int>(probe.channels);
@@ -903,6 +962,37 @@ CartPadRecord DatabaseService::get_cart_pad(const std::string& pad_id) {
     return r;
 }
 
+bool DatabaseService::upsert_cart_pad(const CartPadRecord& pad) {
+    std::lock_guard lock(mutex_);
+    sqlite3_stmt* stmt = nullptr;
+    const char* sql = "INSERT OR REPLACE INTO cart_pads (id, station_id, bank_index, slot_index, label, category, media_id, file_path, color_hex, shortcut_key, gain_db) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_text(stmt, 1, pad.id.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, pad.station_id.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 3, pad.bank_index);
+    sqlite3_bind_int(stmt, 4, pad.slot_index);
+    sqlite3_bind_text(stmt, 5, pad.label.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 6, pad.category.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 7, pad.media_id.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 8, pad.file_path.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 9, pad.color_hex.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 10, pad.shortcut_key.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_double(stmt, 11, pad.gain_db);
+    bool ok = sqlite3_step(stmt) == SQLITE_DONE;
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool DatabaseService::delete_cart_pad(const std::string& pad_id) {
+    std::lock_guard lock(mutex_);
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "DELETE FROM cart_pads WHERE id=?", -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_text(stmt, 1, pad_id.c_str(), -1, SQLITE_TRANSIENT);
+    bool ok = sqlite3_step(stmt) == SQLITE_DONE;
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
 std::vector<AudioSourceRecord> DatabaseService::get_sources(const std::string& station_id) {
     std::lock_guard lock(mutex_);
     std::vector<AudioSourceRecord> out;
@@ -949,6 +1039,26 @@ AudioSourceRecord DatabaseService::get_source(const std::string& source_id) {
         sqlite3_finalize(stmt);
     }
     return r;
+}
+
+bool DatabaseService::upsert_source(const AudioSourceRecord& src) {
+    std::lock_guard lock(mutex_);
+    sqlite3_stmt* stmt = nullptr;
+    const char* sql = "INSERT OR REPLACE INTO audio_sources (id, station_id, name, type, channel_key, endpoint, status, latency_ms, bitrate_kbps, auto_failover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_text(stmt, 1, src.id.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, src.station_id.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 3, src.name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 4, src.type.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 5, src.channel_key.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 6, src.endpoint.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 7, src.status.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 8, src.latency_ms);
+    sqlite3_bind_int(stmt, 9, src.bitrate_kbps);
+    sqlite3_bind_int(stmt, 10, src.auto_failover ? 1 : 0);
+    bool ok = sqlite3_step(stmt) == SQLITE_DONE;
+    sqlite3_finalize(stmt);
+    return ok;
 }
 
 bool DatabaseService::update_source_status(const std::string& source_id, const std::string& status) {
@@ -1254,6 +1364,42 @@ bool DatabaseService::record_commercial_proof(const std::string& station_id, con
     sqlite3_finalize(stmt);
     (void)deck_id;
     return ok;
+}
+
+bool DatabaseService::delete_commercial(const std::string& id) {
+    std::lock_guard lock(mutex_);
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "DELETE FROM commercial_spots WHERE id=?", -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_text(stmt, 1, id.c_str(), -1, SQLITE_TRANSIENT);
+    bool ok = sqlite3_step(stmt) == SQLITE_DONE && sqlite3_changes(db_) > 0;
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+bool DatabaseService::set_config(const std::string& key, const std::string& value) {
+    std::lock_guard lock(mutex_);
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "INSERT OR REPLACE INTO app_config (key, value) VALUES (?, ?)", -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_text(stmt, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, value.c_str(), -1, SQLITE_TRANSIENT);
+    bool ok = sqlite3_step(stmt) == SQLITE_DONE;
+    sqlite3_finalize(stmt);
+    return ok;
+}
+
+std::string DatabaseService::get_config(const std::string& key, const std::string& default_value) {
+    std::lock_guard lock(mutex_);
+    std::string val = default_value;
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(db_, "SELECT value FROM app_config WHERE key=?", -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(stmt) == SQLITE_ROW) {
+            const char* txt = reinterpret_cast<const char*>(sqlite3_column_text(stmt, 0));
+            if (txt) val = txt;
+        }
+        sqlite3_finalize(stmt);
+    }
+    return val;
 }
 
 bool DatabaseService::add_play_history(const std::string& station_id, const std::string& media_id,

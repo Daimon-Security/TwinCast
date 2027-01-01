@@ -93,6 +93,11 @@ public:
     void pause_recording(bool paused);
     recording::RecordingStatus stop_recording(const std::string& actor);
 
+    // HTH (ZaraRadio time announcement), NowPlaying.txt & Commercial Traffic
+    bool announce_hth_hour(std::string& out_error);
+    int insert_commercial_block(std::string& out_error);
+    void write_nowplaying_txt(const std::string& artist, const std::string& title);
+
     // Shared Folder Control
     void process_shared_folder_commands(const std::string& control_root);
 
@@ -115,6 +120,7 @@ private:
     EventBroadcastCallback event_cb_;
     std::atomic<bool> running_{false};
     std::thread shared_folder_thread_;
+    int last_hth_hour_ = -1;
 };
 
 } // namespace twincast::automation

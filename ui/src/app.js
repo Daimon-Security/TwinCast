@@ -17,17 +17,38 @@ let state = {
 };
 
 async function apiGet(path) {
-  const res = await fetch(API + path);
-  return res.json();
+  try {
+    const res = await fetch(API + path);
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: (data && data.error) || res.statusText || "Request failed" };
+    }
+    return data ?? {};
+  } catch (err) {
+    return { ok: false, error: err?.message || "Network error" };
+  }
 }
 
 async function apiPost(path, body = {}) {
-  const res = await fetch(API + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-  return res.json();
+  try {
+    const res = await fetch(API + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const text = await res.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
+    if (!res.ok && data.ok === undefined) {
+      data.ok = false;
+      data.error = data.error || res.statusText || `HTTP ${res.status}`;
+    }
+    return data;
+  } catch (err) {
+    return { ok: false, error: err?.message || "Network error" };
+  }
 }
 
 function fmtMs(ms, withTenths = false) {
@@ -113,18 +134,23 @@ async function loadSecondaryView(viewName) {
       </div>
       <div><button class="btn-primary" onclick="saveFullRotation()">Guardar Reglas de Rotación</button></div>`;
   } else if (viewName === "comerciales") {
-    const list = await apiGet("/commercials");
+    const [list, media] = await Promise.all([apiGet("/commercials"), apiGet("/media")]);
+    const mediaOpts = (media && media.length)
+      ? media.map(m => `<option value="${m.id}">${m.title} (${fmtMs(m.duration_ms)})</option>`).join("")
+      : `<option value="">-- Sin audios en biblioteca --</option>`;
     document.getElementById("commercialsFullContainer").innerHTML = `
-      <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center;">
         <input id="comClient" class="select-sm" placeholder="Cliente" />
         <input id="comCamp" class="select-sm" placeholder="Campaña" />
         <input id="comTitle" class="select-sm" placeholder="Título del Spot" />
-        <input id="comSched" type="number" class="select-sm" style="width:80px" value="10" />
-        <button class="btn-primary" onclick="addCommercial()">+ Nuevo Spot</button>
+        <select id="comMediaId" class="select-sm">${mediaOpts}</select>
+        <input id="comSched" type="number" class="select-sm" style="width:80px" value="10" title="Emisiones programadas" />
+        <button class="btn-primary" onclick="addCommercial()">+ Programar Pauta</button>
+        <button class="btn-xs btn-purple" onclick="insertCommercialBlockNow()">▶ Insertar Tanda Ahora</button>
       </div>
       <table class="pl-table">
-        <thead><tr><th>Cliente</th><th>Campaña</th><th>Spot</th><th>Programados</th><th>Confirmados (Proof of Play)</th></tr></thead>
-        <tbody>${list.map(c => `<tr><td>${c.client}</td><td>${c.campaign}</td><td>${c.title}</td><td>${c.scheduled}</td><td><span class="badge badge-green">${c.confirmed}</span></td></tr>`).join("")}</tbody>
+        <thead><tr><th>Cliente</th><th>Campaña</th><th>Spot</th><th>Programados</th><th>Confirmados (Proof of Play)</th><th>Acción</th></tr></thead>
+        <tbody>${list.length ? list.map(c => `<tr><td>${c.client}</td><td>${c.campaign}</td><td>${c.title}</td><td>${c.scheduled}</td><td><span class="badge badge-green">${c.confirmed}</span></td><td><button class="btn-xs btn-danger-outline" onclick="deleteCommercial('${c.id}')">✕</button></td></tr>`).join("") : `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:16px;">Sin pauta comercial programada. Sube tus spots en Biblioteca y prográmalos aquí.</td></tr>`}</tbody>
       </table>`;
   } else if (viewName === "biblioteca") {
     const items = await apiGet("/media");
@@ -308,14 +334,24 @@ window.revokeApiToken = async (id) => {
   loadSecondaryView("configuracion");
 };
 window.addCommercial = async () => {
-  await apiPost("/commercials", {
+  const mediaId = document.getElementById("comMediaId")?.value || "";
+  if (!mediaId) {
+    showToast("Selecciona un audio real de la biblioteca para programar el spot");
+    return;
+  }
+  const r = await apiPost("/commercials", {
     client: document.getElementById("comClient").value || "Anunciante",
-    campaign: document.getElementById("comCamp").value || "Campaña 2026",
+    campaign: document.getElementById("comCamp").value || "Campaña",
     title: document.getElementById("comTitle").value || "Spot Comercial",
+    media_id: mediaId,
     scheduled: parseInt(document.getElementById("comSched").value || "10", 10)
   });
-  showToast("Spot comercial agregado");
-  loadSecondaryView("comerciales");
+  if (r.ok) {
+    showToast("Spot comercial programado");
+    loadSecondaryView("comerciales");
+  } else {
+    showToast(r.error || "Error al programar spot");
+  }
 };
 
 // Load Data
@@ -405,6 +441,12 @@ function renderCart() {
   let items = state.cart.filter(p => (p.bank ?? 0) === bank);
   if (filter !== "Todos") items = items.filter(p => p.category === filter);
   const grid = document.getElementById("cartGrid");
+  if (items.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--text-muted);font-size:12px;">
+      Sin efectos en este banco. Importa audios en Biblioteca y usa <strong>+ Asignar Pad</strong> para cargar tus propios SFX.
+    </div>`;
+    return;
+  }
   grid.innerHTML = items.map(p => `
     <button class="cart-pad" id="pad-${p.id}" style="background:${p.color};" onclick="triggerPad('${p.id}')">
       <span class="cart-pad-lbl">▶ ${p.label}</span>
@@ -412,6 +454,38 @@ function renderCart() {
     </button>
   `).join("");
 }
+
+window.assignCartPadPrompt = async () => {
+  const media = await apiGet("/media");
+  if (!media || media.length === 0) {
+    showToast("Primero sube o escanea audios en Biblioteca Media");
+    return;
+  }
+  const listStr = media.slice(0, 12).map((m, idx) => `${idx + 1}. ${m.title} (${m.id})`).join("\n");
+  const choice = window.prompt(`Elige el número o ID del audio para el Pad:\n${listStr}`, "1");
+  if (!choice) return;
+  let sel = media[parseInt(choice, 10) - 1] || media.find(m => m.id === choice.trim());
+  if (!sel) { showToast("Audio no encontrado"); return; }
+  const label = window.prompt("Etiqueta del Pad:", sel.title) || sel.title;
+  const bank = parseInt(document.getElementById("cartBankSelect")?.value || "0", 10);
+  const slot = state.cart.filter(p => (p.bank ?? 0) === bank).length;
+  const colors = ["#EF4444", "#F59E0B", "#10B981", "#3B82F6", "#8B5CF6", "#EC4899"];
+  const res = await apiPost("/cart/assign", {
+    media_id: sel.id,
+    label,
+    bank,
+    slot,
+    category: "SFX",
+    color: colors[slot % colors.length],
+    shortcut: slot < 12 ? `F${slot + 1}` : ""
+  });
+  if (res.ok) {
+    showToast(`Pad "${label}" asignado`);
+    refreshCart();
+  } else {
+    showToast(res.error || "Error al asignar pad");
+  }
+};
 
 window.triggerPad = async (padId) => {
   const res = await apiPost("/cart/trigger", { pad_id: padId });
@@ -421,6 +495,12 @@ window.triggerPad = async (padId) => {
 async function refreshSources() {
   state.sources = await apiGet("/sources");
   const list = document.getElementById("sourcesList");
+  if (!state.sources || state.sources.length === 0) {
+    list.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:12px;">
+      Sin enlaces configurados. Pulsa <strong>+ Fuente</strong> para agregar un enlace RTP/Opus, SRT, TCP PCM o RTMP real.
+    </div>`;
+    return;
+  }
   list.innerHTML = state.sources.map(s => {
     const cls = s.status === "on_air" ? "on-air" : (s.status === "cued" ? "cued" : "");
     const badgeCls = s.status === "on_air" ? "badge-green" : (s.status === "cued" ? "badge-cyan" : "badge-muted");
@@ -436,6 +516,7 @@ async function refreshSources() {
         <span class="badge ${badgeCls}">${s.status.toUpperCase()}</span>
         <button class="btn-xs" onclick="cueSource('${s.id}')">CUE</button>
         <button class="btn-xs" onclick="standbySource('${s.id}')">STANDBY</button>
+        <button class="btn-xs" onclick="toAirSource('${s.id}')">TO AIR</button>
         <button class="btn-xs btn-purple" onclick="swapSource('${s.id}')">SWAP TO AIR</button>
       </div>
     </div>`;
@@ -453,9 +534,16 @@ window.cueSource = async (id) => {
   showToast("Fuente en preescucha (CUE)");
 };
 window.standbySource = async (id) => {
-  await apiPost("/sources/standby", { source_id: id });
+  const r = await apiPost("/sources/standby", { source_id: id });
+  if (!r.ok) showToast(r.error || "Error al poner en STANDBY");
+  else showToast("Fuente en STANDBY");
   refreshSources();
-  showToast("Fuente en STANDBY");
+};
+window.toAirSource = async (id) => {
+  const res = await apiPost("/sources/to-air", { source_id: id });
+  if (!res.ok) showToast(res.error || "Error al enviar fuente al aire");
+  else showToast("Fuente enviada AL AIRE");
+  refreshSources();
 };
 
 window.swapSource = async (id) => {
@@ -463,6 +551,96 @@ window.swapSource = async (id) => {
   if (!res.ok) showToast(res.error || "Error al conmutar fuente");
   else showToast("Fuente conmutada AL AIRE");
   refreshSources();
+};
+
+window.createSourcePrompt = async () => {
+  const name = window.prompt("Nombre del enlace/fuente (ej. Satélite 1 o Streaming Icecast):", "Enlace Broadcast");
+  if (!name) return;
+  const proto = window.prompt("Tipo/Protocolo (audio_input, shoutcast, icecast, rtp_opus, rtp_pcm, tcp_pcm, srt, rtmp, qpsk):", "shoutcast") || "shoutcast";
+  const chKey = window.prompt("Canal de mezclador (sat, ip1, ip2, mic1, mic2, pc):", proto === "qpsk" ? "sat" : "ip1") || "ip1";
+  const endpoint = proto === "audio_input"
+    ? "default"
+    : (window.prompt("URL de streaming, URI SRT o puerto (ej. http://host:8000/stream o 5004):", "http://") || "5004");
+  const res = await apiPost("/sources/create", {
+    name,
+    type: proto === "qpsk" ? "satellite" : proto,
+    channel_key: chKey,
+    endpoint: endpoint.includes("://") || proto === "audio_input" ? endpoint : `${proto}://0.0.0.0:${endpoint}`
+  });
+  if (res.ok) {
+    let portNum = 5004;
+    if (/^\d+$/.test(endpoint.trim())) {
+      portNum = parseInt(endpoint.trim(), 10);
+    } else {
+      const m = endpoint.match(/:(\d{2,5})(?:\/|$)/);
+      if (m) portNum = parseInt(m[1], 10);
+    }
+    const conn = await apiPost("/sources/connect", { source_id: res.id, protocol: proto, endpoint, port: portNum });
+    if (!conn.ok) {
+      showToast(`Fuente creada, pero conexión pendiente: ${conn.error || "Error de conexión"}`);
+    } else {
+      showToast(`Fuente "${name}" conectada en canal ${chKey}`);
+    }
+    refreshSources();
+  } else {
+    showToast(res.error || "Error al crear fuente");
+  }
+};
+
+window.insertCommercialBlockNow = async () => {
+  const r = await apiPost("/commercials/insert-block", {});
+  if (r.ok) {
+    showToast(`Tanda insertada: ${r.inserted} spots en cola`);
+    refreshPlaylist();
+  } else {
+    showToast(r.error || "Sin spots activos para insertar");
+  }
+};
+
+window.deleteCommercial = async (id) => {
+  const r = await apiPost("/commercials/delete", { id });
+  if (r.ok) showToast("Spot eliminado");
+  else showToast(r.error || "No se pudo eliminar el spot");
+  loadSecondaryView("comerciales");
+};
+
+window.triggerHthNow = async () => {
+  const r = await apiPost("/hth/announce", {});
+  if (r.ok) showToast("Hora HTH anunciada al aire");
+  else showToast(r.error || "Configura la carpeta HTH en Setup");
+};
+
+window.openSetupModal = async () => {
+  const s = await apiGet("/station/setup");
+  document.getElementById("setupName").value = s.station_name || "";
+  document.getElementById("setupFreq").value = s.frequency || "";
+  document.getElementById("setupMusicDir").value = s.music_base_dir || "";
+  document.getElementById("setupHthDir").value = s.hth_folder || "";
+  document.getElementById("setupHthEn").checked = !!s.hth_enabled;
+  document.getElementById("setupNpPath").value = s.nowplaying_path || "data/nowplaying.txt";
+  document.getElementById("setupModal").classList.remove("hidden");
+};
+
+window.closeSetupModal = () => {
+  document.getElementById("setupModal").classList.add("hidden");
+};
+
+window.saveStationSetup = async () => {
+  const r = await apiPost("/station/setup", {
+    station_name: document.getElementById("setupName").value.trim(),
+    frequency: document.getElementById("setupFreq").value.trim(),
+    music_base_dir: document.getElementById("setupMusicDir").value.trim(),
+    hth_folder: document.getElementById("setupHthDir").value.trim(),
+    hth_enabled: document.getElementById("setupHthEn").checked,
+    nowplaying_path: document.getElementById("setupNpPath").value.trim()
+  });
+  if (r.ok) {
+    closeSetupModal();
+    showToast(`Configuración guardada (${r.imported || 0} audios importados por categoría)`);
+    refreshAllData();
+  } else {
+    showToast(r.error || "Error al guardar configuración");
+  }
 };
 
 async function refreshClocksAndSchedule() {
@@ -662,11 +840,16 @@ function drawVuMeter(peakL, peakR) {
     }
   };
   drawCol(10, peakL);
-  drawCol(38, peakR);
+  drawCol(36, peakR);
+  ctx.fillStyle = "#6F7A8E";
+  ctx.font = "8px monospace";
+  ["0", "-6", "-12", "-24", "-36"].forEach((lbl, idx) => {
+    ctx.fillText(lbl, 58, 10 + idx * 12);
+  });
   ctx.fillStyle = "#A0A9BA";
   ctx.font = "9px monospace";
   ctx.fillText("L", 17, h - 2);
-  ctx.fillText("R", 45, h - 2);
+  ctx.fillText("R", 43, h - 2);
 }
 
 function drawSpectrum(bands) {
@@ -676,10 +859,15 @@ function drawSpectrum(bands) {
   ctx.clearRect(0, 0, w, h);
   if (!bands || bands.length === 0) return;
   const bw = w / bands.length;
+  const segs = 10;
+  const segH = (h - 4) / segs;
   for (let i = 0; i < bands.length; i++) {
-    const bh = Math.max(2, bands[i] * (h - 6));
-    ctx.fillStyle = i > 18 ? "#8B5CF6" : "#22D3EE";
-    ctx.fillRect(i * bw + 1, h - bh, Math.max(2, bw - 2), bh);
+    const lit = Math.max(0, Math.min(segs, Math.round(bands[i] * segs)));
+    for (let s = 0; s < lit; s++) {
+      const y = h - 2 - (s + 1) * segH;
+      ctx.fillStyle = s >= 8 ? "#A78BFA" : (i > 16 ? "#6366F1" : "#22D3EE");
+      ctx.fillRect(i * bw + 1, y, Math.max(2, bw - 2), Math.max(2, segH - 2));
+    }
   }
 }
 
@@ -876,13 +1064,41 @@ async function runPlaylistGen(apply = true) {
 document.getElementById("btnGenPlaylistQuick").onclick = () => runPlaylistGen(true);
 document.getElementById("btnGenPlaylistFull").onclick = () => runPlaylistGen(true);
 document.getElementById("btnScanMedia").onclick = async () => {
-  const r = await apiPost("/media/scan");
-  showToast(`Escaneo completado: ${r.imported} archivos`);
+  const dir = document.getElementById("scanDirInput")?.value.trim() || "data/media";
+  const r = await apiPost("/media/scan", { dir });
+  showToast(`Escaneo completado: ${r.imported || 0} archivos`);
   loadSecondaryView("biblioteca");
+};
+document.getElementById("audioUploadInput").onchange = async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  let okCount = 0;
+  try {
+    for (const file of files) {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      const r = await apiPost("/media/upload", {
+        filename: file.name,
+        data_base64: btoa(bin)
+      });
+      if (r.ok) okCount++;
+      else showToast(r.error || `Error al subir ${file.name}`);
+    }
+    showToast(`Subidos ${okCount} de ${files.length} archivos reales`);
+    loadSecondaryView("biblioteca");
+  } finally {
+    e.target.value = "";
+  }
 };
 document.getElementById("btnVerifyMedia").onclick = async () => {
   const r = await apiPost("/media/verify");
-  showToast(`Verificación completada: ${r.missing} archivos faltantes`);
+  if (r.ok) showToast(`Verificación completada: ${r.missing ?? 0} archivos faltantes`);
+  else showToast(r.error || "Error al verificar archivos");
   loadSecondaryView("biblioteca");
 };
 document.getElementById("mediaSearchInput").oninput = () => loadSecondaryView("biblioteca");
@@ -899,14 +1115,28 @@ window.addEventListener("keydown", (e) => {
 });
 
 async function refreshAllData() {
+  const setup = await apiGet("/station/setup");
+  if (setup && setup.setup_completed === false) {
+    openSetupModal();
+  }
   await Promise.all([
     refreshStations(),
     refreshPlaylist(),
     refreshCart(),
     refreshSources(),
     refreshClocksAndSchedule(),
-    refreshRotation()
+    refreshRotation(),
+    refreshQuickGenres()
   ]);
+}
+
+async function refreshQuickGenres() {
+  const media = await apiGet("/media");
+  const sel = document.getElementById("pmGenreQuick");
+  if (!sel) return;
+  const genres = Array.from(new Set((media || []).map(m => m.genre).filter(Boolean)));
+  const opts = ["Todos", ...genres.filter(g => g !== "Todos")];
+  sel.innerHTML = opts.map(g => `<option value="${g}">${g}</option>`).join("");
 }
 
 refreshAllData().then(connectWebSocket);

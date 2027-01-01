@@ -49,6 +49,8 @@ class EngineClient : public QObject {
     Q_PROPERTY(QVariantList plugins READ plugins NOTIFY secondaryChanged)
     Q_PROPERTY(QVariantList apiTokens READ apiTokens NOTIFY secondaryChanged)
     Q_PROPERTY(QVariantList recordings READ recordings NOTIFY secondaryChanged)
+    Q_PROPERTY(QVariantMap stationSetup READ stationSetup NOTIFY secondaryChanged)
+    Q_PROPERTY(bool setupCompleted READ setupCompleted NOTIFY secondaryChanged)
     Q_PROPERTY(QString lastGeneratedToken READ lastGeneratedToken NOTIFY tokenGenerated)
     Q_PROPERTY(QString lastError READ lastError NOTIFY errorOccurred)
 
@@ -101,6 +103,8 @@ public:
     QVariantList plugins() const { return plugins_; }
     QVariantList apiTokens() const { return api_tokens_; }
     QVariantList recordings() const { return recordings_; }
+    QVariantMap stationSetup() const { return station_setup_; }
+    bool setupCompleted() const { return station_setup_.value("setup_completed", true).toBool(); }
     QString lastGeneratedToken() const { return last_generated_token_; }
     QString lastError() const { return last_error_; }
 
@@ -168,6 +172,7 @@ private:
     QVariantList plugins_;
     QVariantList api_tokens_;
     QVariantList recordings_;
+    QVariantMap station_setup_;
     QString last_generated_token_;
     QString last_error_;
 };

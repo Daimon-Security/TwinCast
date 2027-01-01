@@ -86,13 +86,18 @@ void EngineClient::sendPost(const QString& path, const QByteArray& jsonBody) {
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     auto* reply = nam_.post(req, jsonBody);
     connect(reply, &QNetworkReply::finished, this, [this, reply, path]() {
+        const QByteArray raw = reply->readAll();
+        const auto doc = QJsonDocument::fromJson(raw);
         if (reply->error() != QNetworkReply::NoError) {
-            last_error_ = reply->errorString();
+            if (doc.isObject() && doc.object().contains("error")) {
+                last_error_ = doc.object().value("error").toString(reply->errorString());
+            } else {
+                last_error_ = reply->errorString();
+            }
             emit errorOccurred();
             reply->deleteLater();
             return;
         }
-        const auto doc = QJsonDocument::fromJson(reply->readAll());
         if (doc.isObject()) {
             const auto obj = doc.object();
             if (obj.contains("token")) {
@@ -111,7 +116,9 @@ void EngineClient::sendPost(const QString& path, const QByteArray& jsonBody) {
             path.startsWith("/api/v1/auth") || path.startsWith("/api/v1/plugins") ||
             path.startsWith("/api/v1/stations") || path.startsWith("/api/v1/schedule") ||
             path.startsWith("/api/v1/clocks") || path.startsWith("/api/v1/media") ||
-            path.startsWith("/api/v1/recording") || path.startsWith("/api/v1/rotation")) {
+            path.startsWith("/api/v1/recording") || path.startsWith("/api/v1/rotation") ||
+            path.startsWith("/api/v1/cart") || path.startsWith("/api/v1/commercials") ||
+            path.startsWith("/api/v1/decks") || path.startsWith("/api/v1/station/setup")) {
             refreshAll();
         }
         reply->deleteLater();
@@ -123,13 +130,25 @@ void EngineClient::pflMedia(const QString& mediaId) {
     reqLoad.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     auto* r1 = nam_.post(reqLoad, ("{\"media_id\":\"" + mediaId + "\"}").toUtf8());
     connect(r1, &QNetworkReply::finished, this, [this, r1]() {
+        const auto err = r1->error();
         r1->deleteLater();
-        sendPost("/api/v1/decks/deck_a/cue", "{\"pfl\":true}");
-        sendPost("/api/v1/decks/deck_a/play", "{}");
+        if (err != QNetworkReply::NoError) {
+            last_error_ = "Error cargando audio en PFL";
+            emit errorOccurred();
+            return;
+        }
+        QNetworkRequest reqCue(QUrl(base_url_ + "/api/v1/decks/deck_a/cue"));
+        reqCue.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        auto* r2 = nam_.post(reqCue, QByteArray("{\"pfl\":true}"));
+        connect(r2, &QNetworkReply::finished, this, [this, r2]() {
+            r2->deleteLater();
+            sendPost("/api/v1/decks/deck_a/play", "{}");
+        });
     });
 }
 
 void EngineClient::refreshAll() {
+    fetchJsonObject("/api/v1/station/setup", station_setup_, &EngineClient::secondaryChanged);
     fetchJsonArray("/api/v1/playlist", playlist_, &EngineClient::playlistChanged);
     fetchJsonArray("/api/v1/cart", cart_pads_, &EngineClient::cartChanged);
     fetchJsonArray("/api/v1/sources", sources_, &EngineClient::sourcesChanged);
@@ -155,6 +174,9 @@ void EngineClient::fetchJsonObject(const QString& path, QVariantMap& target, voi
                 target = doc.object().toVariantMap();
                 emit (this->*signal)();
             }
+        } else {
+            last_error_ = reply->errorString();
+            emit errorOccurred();
         }
         reply->deleteLater();
     });

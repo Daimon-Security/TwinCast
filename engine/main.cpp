@@ -34,12 +34,15 @@ int main(int argc, char** argv) {
 #endif
     uint16_t port = 8080;
     bool prefer_pulse = true;
+    bool demo_seed = false;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--port" && i + 1 < argc) {
             port = static_cast<uint16_t>(std::atoi(argv[++i]));
         } else if (arg == "--headless") {
             prefer_pulse = false;
+        } else if (arg == "--demo-seed") {
+            demo_seed = true;
         }
     }
 
@@ -52,7 +55,9 @@ int main(int argc, char** argv) {
         std::cerr << "[FATAL] Database error: " << err << "\n";
         return 1;
     }
-    db.seed_initial_data_if_empty("data/media");
+    if (demo_seed) {
+        db.seed_initial_data_if_empty("data/media");
+    }
 
     twincast::audio::AudioEngine audio;
     if (!audio.start(prefer_pulse)) {

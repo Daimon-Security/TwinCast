@@ -200,7 +200,7 @@ public:
     bool delete_media_item(const std::string& id);
     int verify_media_files(const std::string& station_id);
     bool mark_media_played(const std::string& media_id, int64_t played_ms);
-    int scan_media_directory(const std::string& station_id, const std::string& dir_path);
+    int scan_media_directory(const std::string& station_id, const std::string& dir_path, const std::string& default_category = "General");
 
     // Playlist
     std::vector<PlaylistItemRecord> get_playlist(const std::string& station_id);
@@ -214,10 +214,13 @@ public:
     // Cartuchera
     std::vector<CartPadRecord> get_cart_pads(const std::string& station_id, int bank_index = -1);
     CartPadRecord get_cart_pad(const std::string& pad_id);
+    bool upsert_cart_pad(const CartPadRecord& pad);
+    bool delete_cart_pad(const std::string& pad_id);
 
     // Sources
     std::vector<AudioSourceRecord> get_sources(const std::string& station_id);
     AudioSourceRecord get_source(const std::string& source_id);
+    bool upsert_source(const AudioSourceRecord& src);
     bool update_source_status(const std::string& source_id, const std::string& status);
     bool set_source_failover(const std::string& source_id, bool enabled);
 
@@ -240,7 +243,12 @@ public:
     // Commercials & Proof of Play
     std::vector<CommercialSpotRecord> get_commercials(const std::string& station_id);
     bool upsert_commercial(const CommercialSpotRecord& spot);
+    bool delete_commercial(const std::string& id);
     bool record_commercial_proof(const std::string& station_id, const std::string& media_id, const std::string& deck_id);
+
+    // Key-Value Station/App Configuration
+    bool set_config(const std::string& key, const std::string& value);
+    std::string get_config(const std::string& key, const std::string& default_value = "");
 
     // Mixer persistence
     bool save_mixer_channel(const std::string& station_id, const std::string& key, float fader_db, bool muted, bool pfl);

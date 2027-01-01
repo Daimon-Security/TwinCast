@@ -85,6 +85,8 @@ StreamTelemetry StreamReceiver::telemetry() const {
 bool StreamReceiver::start_pulse_capture(const std::string& channel_key, ExternalPcmCallback cb) {
 #if defined(_WIN32) || defined(__APPLE__)
     (void)channel_key; (void)cb;
+    std::lock_guard lock(tel_mutex_);
+    telemetry_ = {"pulse", false, 0, 0, 0.0, 0.0, "PulseAudio capture is only supported on Linux"};
     return false;
 #else
     stop();
@@ -319,9 +321,18 @@ bool StreamReceiver::start_ffmpeg_stream(const std::string& channel_key, const s
     }
     running_.store(true);
     thread_ = std::thread([this, url, channel_key, cb = std::move(cb)]() {
+        auto interrupt_cb = [](void* opaque) -> int {
+            auto* self = static_cast<StreamReceiver*>(opaque);
+            return self->running_.load() ? 0 : 1;
+        };
         while (running_.load()) {
-            AVFormatContext* fmt = nullptr;
-            if (avformat_open_input(&fmt, url.c_str(), nullptr, nullptr) != 0) {
+            AVFormatContext* fmt = avformat_alloc_context();
+            if (fmt) {
+                fmt->interrupt_callback.callback = interrupt_cb;
+                fmt->interrupt_callback.opaque = this;
+            }
+            if (!fmt || avformat_open_input(&fmt, url.c_str(), nullptr, nullptr) != 0) {
+                if (fmt) avformat_free_context(fmt);
                 std::this_thread::sleep_for(std::chrono::seconds(2));
                 continue;
             }
@@ -330,9 +341,9 @@ bool StreamReceiver::start_ffmpeg_stream(const std::string& channel_key, const s
                 if (aidx >= 0) {
                     const AVCodecParameters* par = fmt->streams[aidx]->codecpar;
                     const AVCodec* codec = avcodec_find_decoder(par->codec_id);
-                    AVCodecContext* ctx = avcodec_alloc_context3(codec);
-                    avcodec_parameters_to_context(ctx, par);
-                    if (avcodec_open2(ctx, codec, nullptr) == 0) {
+                    AVCodecContext* ctx = codec ? avcodec_alloc_context3(codec) : nullptr;
+                    if (ctx) avcodec_parameters_to_context(ctx, par);
+                    if (ctx && codec && avcodec_open2(ctx, codec, nullptr) == 0) {
                         {
                             std::lock_guard lock(tel_mutex_);
                             telemetry_.connected = true;
@@ -343,28 +354,35 @@ bool StreamReceiver::start_ffmpeg_stream(const std::string& channel_key, const s
                         AVChannelLayout out_ch = AV_CHANNEL_LAYOUT_STEREO;
                         swr_alloc_set_opts2(&swr, &out_ch, AV_SAMPLE_FMT_FLT, kSampleRate,
                                             &ctx->ch_layout, ctx->sample_fmt, ctx->sample_rate, 0, nullptr);
-                        swr_init(swr);
-                        while (running_.load() && av_read_frame(fmt, pkt) >= 0) {
-                            if (pkt->stream_index == aidx && avcodec_send_packet(ctx, pkt) == 0) {
-                                while (avcodec_receive_frame(ctx, frm) == 0) {
-                                    std::vector<float> out(frm->nb_samples * 2 + 64);
-                                    uint8_t* dst = reinterpret_cast<uint8_t*>(out.data());
-                                    int conv = swr_convert(swr, &dst, frm->nb_samples,
-                                                           const_cast<const uint8_t**>(frm->data), frm->nb_samples);
-                                    if (conv > 0 && cb) cb(channel_key, out.data(), static_cast<size_t>(conv));
+                        if (swr && swr_init(swr) >= 0) {
+                            while (running_.load() && av_read_frame(fmt, pkt) >= 0) {
+                                if (pkt->stream_index == aidx && avcodec_send_packet(ctx, pkt) == 0) {
+                                    while (avcodec_receive_frame(ctx, frm) == 0) {
+                                        int max_out = swr_get_out_samples(swr, frm->nb_samples);
+                                        if (max_out <= 0) max_out = frm->nb_samples * 2 + 64;
+                                        std::vector<float> out(static_cast<size_t>(max_out) * 2);
+                                        uint8_t* dst = reinterpret_cast<uint8_t*>(out.data());
+                                        int conv = swr_convert(swr, &dst, max_out,
+                                                               const_cast<const uint8_t**>(frm->data), frm->nb_samples);
+                                        if (conv > 0 && cb) cb(channel_key, out.data(), static_cast<size_t>(conv));
+                                    }
                                 }
+                                av_packet_unref(pkt);
                             }
-                            av_packet_unref(pkt);
                         }
-                        swr_free(&swr);
+                        if (swr) swr_free(&swr);
                         av_frame_free(&frm);
                         av_packet_free(&pkt);
                     }
-                    avcodec_free_context(&ctx);
+                    if (ctx) avcodec_free_context(&ctx);
                 }
             }
+            {
+                std::lock_guard lock(tel_mutex_);
+                telemetry_.connected = false;
+            }
             avformat_close_input(&fmt);
-            std::this_thread::sleep_for(std::chrono::seconds(2)); // Auto-reconnect
+            if (running_.load()) std::this_thread::sleep_for(std::chrono::seconds(2));
         }
     });
     return true;

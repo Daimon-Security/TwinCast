@@ -166,6 +166,7 @@ bool BroadcastController::load_and_play_playlist_item(const db::PlaylistItemReco
 
     emit_event("playback.started", "{\"item_id\":\"" + json_escape(item.id) + "\",\"title\":\"" + json_escape(item.title) + "\"}");
     emit_event("playlist.updated", "{\"station_id\":\"" + json_escape(active_station_id_) + "\"}");
+    write_nowplaying_txt(item.artist, item.title);
     return true;
 }
 
@@ -304,9 +305,14 @@ bool BroadcastController::segue(const std::string& actor) {
     db_.mark_media_played(next_item.media_id, now_epoch_ms());
     db_.add_play_history(active_station_id_, next_item.media_id, next_item.title, next_item.artist,
                          next_item.category, next_item.content_type, next_item.duration_ms, "segue");
+    if (next_item.content_type == "commercial") {
+        db_.record_commercial_proof(active_station_id_, next_item.media_id, "main");
+        emit_event("commercial.started", "{\"media_id\":\"" + json_escape(next_item.media_id) + "\",\"title\":\"" + json_escape(next_item.title) + "\"}");
+    }
     db_.add_audit_log(active_station_id_, actor, "PLAYBACK_SEGUE", "Crossfade real 1.2s -> " + next_item.title);
     emit_event("playback.started", "{\"item_id\":\"" + json_escape(next_item.id) + "\",\"title\":\"" + json_escape(next_item.title) + "\"}");
     emit_event("playlist.updated", "{\"segue\":true}");
+    write_nowplaying_txt(next_item.artist, next_item.title);
     return true;
 }
 
@@ -668,13 +674,18 @@ recording::RecordingStatus BroadcastController::stop_recording(const std::string
 
 void BroadcastController::process_shared_folder_commands(const std::string& control_root) {
     namespace fs = std::filesystem;
+    std::error_code ec;
     fs::path cmd_dir = fs::path(control_root) / "Commands";
     fs::path resp_dir = fs::path(control_root) / "Responses";
     fs::path failed_dir = fs::path(control_root) / "Failed";
-    if (!fs::exists(cmd_dir)) return;
+    if (!fs::exists(cmd_dir, ec)) return;
+    fs::create_directories(resp_dir, ec);
+    fs::create_directories(failed_dir, ec);
 
-    for (const auto& entry : fs::directory_iterator(cmd_dir)) {
-        if (!entry.is_regular_file() || entry.path().extension() != ".json") continue;
+    for (fs::directory_iterator it(cmd_dir, ec), end; it != end; it.increment(ec)) {
+        if (ec) continue;
+        const auto& entry = *it;
+        if (!entry.is_regular_file(ec) || entry.path().extension() != ".json") continue;
         // Prevent path traversal
         std::string fname = entry.path().filename().string();
         if (fname.find("..") != std::string::npos) continue;
@@ -691,11 +702,11 @@ void BroadcastController::process_shared_folder_commands(const std::string& cont
         if (actor.empty()) actor = "shared_folder";
 
         if (id.empty() || action.empty()) {
-            fs::rename(entry.path(), failed_dir / fname);
+            fs::rename(entry.path(), failed_dir / fname, ec);
             continue;
         }
         if (db_.has_gateway_command(idem)) {
-            fs::remove(entry.path());
+            fs::remove(entry.path(), ec);
             continue;
         }
 
@@ -717,14 +728,142 @@ void BroadcastController::process_shared_folder_commands(const std::string& cont
         std::ofstream ofs(tmp_resp);
         ofs << resp_json;
         ofs.close();
-        fs::rename(tmp_resp, final_resp);
-        fs::remove(entry.path());
+        fs::rename(tmp_resp, final_resp, ec);
+        fs::remove(entry.path(), ec);
     }
+}
+
+void BroadcastController::write_nowplaying_txt(const std::string& artist, const std::string& title) {
+    std::string np_path = db_.get_config("nowplaying_path", "data/nowplaying.txt");
+    if (np_path.empty()) return;
+    std::error_code ec;
+    auto parent = std::filesystem::path(np_path).parent_path();
+    if (!parent.empty()) std::filesystem::create_directories(parent, ec);
+    std::filesystem::path tmp = np_path + ".tmp";
+    std::ofstream ofs(tmp, std::ios::trunc);
+    if (!ofs.is_open()) return;
+    if (title.empty()) {
+        ofs << "Offline\n";
+    } else if (artist.empty() || artist == "Desconocido" || artist == "--") {
+        ofs << title << "\n";
+    } else {
+        ofs << artist << " - " << title << "\n";
+    }
+    ofs.close();
+    std::filesystem::rename(tmp, np_path, ec);
+}
+
+bool BroadcastController::announce_hth_hour(std::string& out_error) {
+    std::string folder = db_.get_config("hth_folder");
+    if (folder.empty()) {
+        out_error = "HTH folder not configured";
+        return false;
+    }
+#ifndef _WIN32
+    std::replace(folder.begin(), folder.end(), '\\', '/');
+#endif
+    std::time_t t = std::time(nullptr);
+    std::tm tm_buf{};
+#ifdef _WIN32
+    localtime_s(&tm_buf, &t);
+#else
+    localtime_r(&t, &tm_buf);
+#endif
+    char hh[4];
+    std::snprintf(hh, sizeof(hh), "%02d", tm_buf.tm_hour);
+    std::string hh_str(hh);
+
+    // ZaraRadio HTH naming conventions (case-insensitive): HRS00..HRS23 or 00..23 (.mp3/.wav/.flac/.ogg)
+    auto to_lower_ascii = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return s;
+    };
+    const std::string target_hrs = "hrs" + hh_str;
+    std::filesystem::path found;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(folder, ec), end; it != end; it.increment(ec)) {
+        if (ec || !it->is_regular_file(ec)) continue;
+        std::string ext = to_lower_ascii(it->path().extension().string());
+        if (ext != ".mp3" && ext != ".wav" && ext != ".flac" && ext != ".ogg") continue;
+        std::string stem = to_lower_ascii(it->path().stem().string());
+        if (stem == target_hrs || stem == hh_str) {
+            found = it->path();
+            if (stem == target_hrs) break;
+        }
+    }
+    if (found.empty()) {
+        out_error = "No HTH audio found for hour " + hh_str + " in " + folder;
+        return false;
+    }
+    if (!audio_.trigger_cart_pad("hth_hour", "HTH " + hh_str + ":00", found.string(), 0.0f, out_error)) {
+        return false;
+    }
+    db_.add_audit_log(active_station_id_, "HTH", "HTH_ANNOUNCE", found.filename().string());
+    emit_event("hth.announced", "{\"hour\":\"" + hh_str + "\",\"file\":\"" + json_escape(found.filename().string()) + "\"}");
+    return true;
+}
+
+int BroadcastController::insert_commercial_block(std::string& out_error) {
+    auto spots = db_.get_commercials(active_station_id_);
+    if (spots.empty()) {
+        out_error = "No commercial spots configured";
+        return 0;
+    }
+    auto pl = db_.get_playlist(active_station_id_);
+    int next_pos = static_cast<int>(pl.size()) + 1;
+    for (size_t i = 0; i < pl.size(); ++i) {
+        if (pl[i].status == "playing") {
+            next_pos = pl[i].position + 1;
+            break;
+        }
+    }
+    int inserted = 0;
+    for (const auto& s : spots) {
+        if (s.plays_confirmed >= s.plays_scheduled) continue;
+        auto m = db_.get_media_item(s.media_id);
+        if (m.id.empty()) continue;
+        db::PlaylistItemRecord item;
+        item.id = "com_pl_" + std::to_string(now_epoch_ms()) + "_" + std::to_string(inserted);
+        item.station_id = active_station_id_;
+        item.position = next_pos + inserted;
+        item.scheduled_time = format_clock_time(inserted * 30);
+        item.media_id = m.id;
+        item.content_type = "commercial";
+        item.title = s.title.empty() ? m.title : s.title;
+        item.artist = s.client_name.empty() ? "Pauta" : s.client_name;
+        item.category = "Comerciales";
+        item.duration_ms = m.duration_ms;
+        item.status = "queued";
+        item.source_origin = "traffic";
+        item.file_path = m.file_path;
+        if (db_.insert_playlist_item(item)) inserted++;
+    }
+    if (inserted == 0) {
+        out_error = "No active spots with valid media and remaining plays";
+        return 0;
+    }
+    emit_event("playlist.updated", "{\"station_id\":\"" + json_escape(active_station_id_) + "\"}");
+    return inserted;
 }
 
 void BroadcastController::shared_folder_loop() {
     while (running_.load()) {
         process_shared_folder_commands("shared_control/TwinCast/Control");
+        if (db_.get_config("hth_enabled", "0") == "1") {
+            std::time_t t = std::time(nullptr);
+            std::tm tm_buf{};
+#ifdef _WIN32
+            localtime_s(&tm_buf, &t);
+#else
+            localtime_r(&t, &tm_buf);
+#endif
+            if (tm_buf.tm_min == 0 && tm_buf.tm_sec <= 1 && last_hth_hour_ != tm_buf.tm_hour) {
+                last_hth_hour_ = tm_buf.tm_hour;
+                std::string herr;
+                announce_hth_hour(herr);
+            }
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
     }
 }

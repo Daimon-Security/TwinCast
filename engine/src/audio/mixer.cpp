@@ -613,26 +613,8 @@ void AudioEngine::render_audio(float* stereo_out, size_t frames) {
                     if (send_air) stereo_out[i] += ch_buf_[i] * air_master_gain;
                     if (send_pfl) pfl_buf_[i] += ch_buf_[i];
                 }
-            } else if (feed.active) {
-                const float g = get_gain(key) * 0.18f;
-                const double freq = (key == "sat") ? 220.0 : (key == "ip1" ? 330.0 : 440.0);
-                constexpr double two_pi = 6.28318530717958647692;
-                for (size_t i = 0; i < frames; ++i) {
-                    const float s = static_cast<float>(std::sin(feed.phase) * g);
-                    feed.phase += (two_pi * freq) / kSampleRate;
-                    if (feed.phase > two_pi) feed.phase -= two_pi;
-                    ch_buf_[i * 2] = s;
-                    ch_buf_[i * 2 + 1] = s;
-                    if (send_air) {
-                        stereo_out[i * 2] += s * air_master_gain;
-                        stereo_out[i * 2 + 1] += s * air_master_gain;
-                    }
-                    if (send_pfl) {
-                        pfl_buf_[i * 2] += s;
-                        pfl_buf_[i * 2 + 1] += s;
-                    }
-                }
             }
+            // If feed.rb has fewer than `samples` frames, keep silence (ch_buf_ zeroed) — never synthesize fake tones.
             update_ch_meters(key, ch_buf_.data(), frames);
         }
 

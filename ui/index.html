@@ -36,14 +36,16 @@
           <span>Estación:</span>
           <select id="stationSelect" class="inline-select" aria-label="Estación activa"></select>
         </div>
+        <button id="btnHthNow" class="top-pill" title="Anunciar Hora Exacta HTH (ZaraRadio)" onclick="triggerHthNow()">🕒 HTH Hora</button>
+        <button id="btnOpenSetup" class="top-pill" title="Configuración Inicial de Emisora, Música y HTH" onclick="openSetupModal()">⚙ Setup</button>
         <button id="modeToggleBtn" class="top-pill mode-pill" title="Cambiar modo AUTO / MANUAL sin cortar audio">
           <span class="dot dot-purple" id="modeDot"></span>
           <span id="modeLabel">AUTO</span>
         </button>
         <div class="top-pill" id="studioBadge">Studio Central</div>
         <div class="top-pill sync-pill">
-          <span class="dot dot-green" id="wsDot"></span>
-          <span id="wsStatusText">Motor Conectado</span>
+          <span class="dot" id="wsDot" style="background:#F59E0B;"></span>
+          <span id="wsStatusText">Conectando...</span>
         </div>
         <div class="top-pill user-pill">Operador • Admin</div>
       </div>
@@ -181,11 +183,13 @@
                   </select>
                   <select id="cartFilterSelect" class="select-xs">
                     <option value="Todos">Todos</option>
+                    <option value="SFX">SFX</option>
                     <option value="Efectos">Efectos</option>
                     <option value="Transición">Transición</option>
                     <option value="IDs">IDs</option>
                     <option value="Promociones">Promociones</option>
                   </select>
+                  <button class="btn-xs btn-purple" id="btnAssignCartPad" onclick="assignCartPadPrompt()">+ Asignar Pad</button>
                   <button class="btn-xs btn-danger-outline" id="btnStopAllCart">Stop All</button>
                 </div>
               </div>
@@ -196,6 +200,9 @@
             <div class="panel panel-links">
               <div class="panel-head">
                 <span class="panel-title">Enlaces, Satélite y Fuentes</span>
+                <div class="panel-actions">
+                  <button class="btn-xs btn-purple" onclick="createSourcePrompt()">+ Fuente</button>
+                </div>
               </div>
               <div class="sources-list" id="sourcesList"></div>
             </div>
@@ -299,9 +306,6 @@
                   <option value="by_rules">Por Reglas</option>
                 </select>
                 <select id="pmGenreQuick" class="select-sm">
-                  <option value="Pop Internacional">Pop Internacional</option>
-                  <option value="Rock">Rock</option>
-                  <option value="Electrónica">Electrónica</option>
                   <option value="Todos">Todos</option>
                 </select>
                 <select id="pmDurQuick" class="select-sm">
@@ -385,8 +389,11 @@
               <span class="panel-title">Biblioteca Multimedia</span>
               <div class="panel-actions">
                 <input id="mediaSearchInput" class="select-sm" placeholder="Buscar título o artista..." />
+                <input id="scanDirInput" class="select-sm" placeholder="Ruta carpeta (opcional)..." />
+                <input type="file" id="audioUploadInput" multiple accept=".mp3,.wav,.flac,.ogg" style="display:none" />
+                <button class="btn-xs btn-purple" id="btnUploadMedia" onclick="document.getElementById('audioUploadInput').click()">Subir Audios</button>
                 <button class="btn-xs" id="btnVerifyMedia">Verificar Archivos</button>
-                <button class="btn-primary" id="btnScanMedia">Escanear data/media</button>
+                <button class="btn-primary" id="btnScanMedia">Escanear Carpeta</button>
               </div>
             </div>
             <div id="mediaFullContainer" class="table-wrap"></div>
@@ -446,6 +453,26 @@
 
   <!-- TOAST / CONFIRMATION MODAL -->
   <div id="toast" class="toast hidden"></div>
+  <div id="setupModal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:520px;width:95%;">
+      <h3 style="margin-bottom:8px;">Configuración Inicial de Emisora</h3>
+      <p style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">Configura tu radio, carpeta base de música (local o red <code>//Equipo/Musica</code> — separa por subcarpetas y lee tags MP3/ID3), carpeta HTH (ZaraRadio) y salida <code>nowplaying.txt</code>.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+        <input id="setupName" class="select-sm" placeholder="Nombre de la Radio (ej. Twin FM 96.9)" />
+        <input id="setupFreq" class="select-sm" placeholder="Frecuencia / Slogan (ej. 96.9 FM)" />
+        <input id="setupMusicDir" class="select-sm" placeholder="Carpeta base de música (ej. //Equipo/Musica o /Musica)" />
+        <input id="setupHthDir" class="select-sm" placeholder="Carpeta HTH ZaraRadio (HRS00..HRS23.mp3)" />
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary);">
+          <input id="setupHthEn" type="checkbox" checked /> Anunciar hora HTH automáticamente a las :00
+        </label>
+        <input id="setupNpPath" class="select-sm" value="data/nowplaying.txt" placeholder="Ruta archivo nowplaying.txt" />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn-xs" onclick="closeSetupModal()">Cerrar</button>
+        <button class="btn-primary" onclick="saveStationSetup()">Guardar e Importar Música</button>
+      </div>
+    </div>
+  </div>
   <div id="confirmModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 id="confirmTitle">Confirmar acción</h3>

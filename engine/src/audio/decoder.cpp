@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <mpg123.h>
 #include <sndfile.h>
@@ -13,8 +14,41 @@ namespace {
 
 bool has_mp3_extension(const std::string& path) {
     auto ext = std::filesystem::path(path).extension().string();
-    std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return ext == ".mp3";
+}
+
+std::string latin1_to_utf8(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) {
+            out.push_back(static_cast<char>(c));
+        } else if ((c & 0xE0) == 0xC0 && i + 1 < s.size() && (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80) {
+            out.push_back(s[i]);
+            out.push_back(s[++i]);
+        } else if ((c & 0xF0) == 0xE0 && i + 2 < s.size() &&
+                   (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80 &&
+                   (static_cast<unsigned char>(s[i + 2]) & 0xC0) == 0x80) {
+            out.push_back(s[i]);
+            out.push_back(s[++i]);
+            out.push_back(s[++i]);
+        } else if ((c & 0xF8) == 0xF0 && i + 3 < s.size() &&
+                   (static_cast<unsigned char>(s[i + 1]) & 0xC0) == 0x80 &&
+                   (static_cast<unsigned char>(s[i + 2]) & 0xC0) == 0x80 &&
+                   (static_cast<unsigned char>(s[i + 3]) & 0xC0) == 0x80) {
+            out.push_back(s[i]);
+            out.push_back(s[++i]);
+            out.push_back(s[++i]);
+            out.push_back(s[++i]);
+        } else {
+            out.push_back(static_cast<char>(0xC0 | (c >> 6)));
+            out.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+        }
+    }
+    return out;
 }
 
 std::vector<float> resample_linear_stereo(const std::vector<float>& src,
@@ -105,8 +139,20 @@ DecodedAudioInfo decode_mp3(const std::string& path, size_t waveform_bins, bool 
         return info;
     }
 
+    if (rate <= 0 || channels <= 0) {
+        info.error = "Invalid MP3 sample rate or channel count";
+        mpg123_close(mh);
+        mpg123_delete(mh);
+        return info;
+    }
+
     mpg123_format_none(mh);
-    mpg123_format(mh, rate, channels, MPG123_ENC_FLOAT_32);
+    if (mpg123_format(mh, rate, channels, MPG123_ENC_FLOAT_32) != MPG123_OK) {
+        info.error = mpg123_strerror(mh);
+        mpg123_close(mh);
+        mpg123_delete(mh);
+        return info;
+    }
 
     info.sample_rate = static_cast<uint32_t>(rate);
     info.channels = static_cast<uint32_t>(channels);
@@ -116,6 +162,30 @@ DecodedAudioInfo decode_mp3(const std::string& path, size_t waveform_bins, bool 
         off_t length = mpg123_length(mh);
         if (length > 0 && rate > 0) {
             info.duration_ms = (static_cast<int64_t>(length) * 1000) / rate;
+        }
+        auto trim_str = [](const char* s, size_t max_len) -> std::string {
+            if (!s) return "";
+            std::string out(s, strnlen(s, max_len));
+            while (!out.empty() && (out.back() == '\0' || out.back() == ' ')) out.pop_back();
+            size_t start = out.find_first_not_of(' ');
+            return (start == std::string::npos) ? "" : out.substr(start);
+        };
+        if (mpg123_meta_check(mh) & MPG123_ID3) {
+            mpg123_id3v1* v1 = nullptr;
+            mpg123_id3v2* v2 = nullptr;
+            if (mpg123_id3(mh, &v1, &v2) == MPG123_OK) {
+                if (v2) {
+                    if (v2->title && v2->title->p) info.title = latin1_to_utf8(trim_str(v2->title->p, v2->title->fill));
+                    if (v2->artist && v2->artist->p) info.artist = latin1_to_utf8(trim_str(v2->artist->p, v2->artist->fill));
+                    if (v2->album && v2->album->p) info.album = latin1_to_utf8(trim_str(v2->album->p, v2->album->fill));
+                    if (v2->genre && v2->genre->p) info.genre = latin1_to_utf8(trim_str(v2->genre->p, v2->genre->fill));
+                }
+                if (v1) {
+                    if (info.title.empty()) info.title = latin1_to_utf8(trim_str(v1->title, sizeof(v1->title)));
+                    if (info.artist.empty()) info.artist = latin1_to_utf8(trim_str(v1->artist, sizeof(v1->artist)));
+                    if (info.album.empty()) info.album = latin1_to_utf8(trim_str(v1->album, sizeof(v1->album)));
+                }
+            }
         }
         info.ok = true;
         mpg123_close(mh);
@@ -177,7 +247,22 @@ DecodedAudioInfo decode_sndfile(const std::string& path, size_t waveform_bins, b
     info.duration_ms = (static_cast<int64_t>(sfinfo.frames) * 1000) / sfinfo.samplerate;
 
     if (probe_only) {
+        auto get_tag = [&](int str_type) -> std::string {
+            const char* v = sf_get_string(sf, str_type);
+            return v ? latin1_to_utf8(std::string(v)) : "";
+        };
+        info.title = get_tag(SF_STR_TITLE);
+        info.artist = get_tag(SF_STR_ARTIST);
+        info.album = get_tag(SF_STR_ALBUM);
+        info.genre = get_tag(SF_STR_GENRE);
         info.ok = true;
+        sf_close(sf);
+        return info;
+    }
+
+    constexpr uint64_t kMaxDecodeSamples = 192000ULL * 7200ULL * 2ULL; // 2 hours @ 192kHz stereo
+    if (sfinfo.frames <= 0 || static_cast<uint64_t>(sfinfo.frames) * static_cast<uint64_t>(sfinfo.channels) > kMaxDecodeSamples) {
+        info.error = "Audio file frame count out of supported bounds";
         sf_close(sf);
         return info;
     }

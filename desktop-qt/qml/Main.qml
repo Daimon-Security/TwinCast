@@ -24,15 +24,146 @@ ApplicationWindow {
         modal: true
         width: 420; height: 340
         anchors.centerIn: parent
-        ListView {
-            anchors.fill: parent; clip: true
-            model: engineClient.mediaItems
-            delegate: ItemDelegate {
-                width: ListView.view.width
-                text: modelData.title + " — " + modelData.artist
+        Item {
+            anchors.fill: parent
+            Text {
+                anchors.centerIn: parent
+                visible: engineClient.mediaItems.length === 0
+                text: "Biblioteca vacía.\nImporta una carpeta de audio en Biblioteca Media."
+                color: "#A0A9BA"; horizontalAlignment: Text.AlignHCenter
+            }
+            ListView {
+                anchors.fill: parent; clip: true
+                visible: engineClient.mediaItems.length > 0
+                model: engineClient.mediaItems
+                delegate: ItemDelegate {
+                    width: ListView.view.width
+                    text: modelData.title + " — " + modelData.artist
+                    onClicked: {
+                        engineClient.sendPost("/api/v1/decks/" + win.loadTargetDeck + "/load", JSON.stringify({ media_id: modelData.id }))
+                        deckLoadDialog.close()
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: setupDialog
+        title: "Configuración Inicial de Emisora"
+        modal: true
+        width: 480; height: 390
+        anchors.centerIn: parent
+        ColumnLayout {
+            anchors.fill: parent; spacing: 8
+            Text { text: "Nombre de la radio, carpeta base de música (local o //Equipo/Carpeta), HTH ZaraRadio y nowplaying.txt:"; color: "#A0A9BA"; wrapMode: Text.WordWrap; Layout.fillWidth: true; font.pixelSize: 11 }
+            TextField { id: qSetupName; Layout.fillWidth: true; placeholderText: "Nombre de la Radio (ej. Twin FM 96.9)" }
+            TextField { id: qSetupFreq; Layout.fillWidth: true; placeholderText: "Frecuencia (ej. 96.9 FM)" }
+            TextField { id: qSetupMusic; Layout.fillWidth: true; placeholderText: "Carpeta base música (ej. //Equipo/Musica)" }
+            TextField { id: qSetupHth; Layout.fillWidth: true; placeholderText: "Carpeta HTH ZaraRadio (HRS00..HRS23.mp3)" }
+            CheckBox { id: qSetupHthEn; text: "Anunciar hora HTH automáticamente a las :00"; checked: true }
+            TextField { id: qSetupNp; Layout.fillWidth: true; text: "data/nowplaying.txt"; placeholderText: "Ruta nowplaying.txt" }
+            Button {
+                Layout.fillWidth: true; text: "Guardar e Importar por Categorías"
                 onClicked: {
-                    engineClient.sendPost("/api/v1/decks/" + win.loadTargetDeck + "/load", JSON.stringify({ media_id: modelData.id }))
-                    deckLoadDialog.close()
+                    engineClient.sendPost("/api/v1/station/setup", JSON.stringify({
+                        station_name: qSetupName.text.trim(),
+                        frequency: qSetupFreq.text.trim(),
+                        music_base_dir: qSetupMusic.text.trim(),
+                        hth_folder: qSetupHth.text.trim(),
+                        hth_enabled: qSetupHthEn.checked,
+                        nowplaying_path: qSetupNp.text.trim()
+                    }));
+                    setupDialog.close();
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: sourceCreateDialog
+        title: "Agregar Enlace IP / Satélite / Streaming"
+        modal: true
+        width: 420; height: 300
+        anchors.centerIn: parent
+        ColumnLayout {
+            anchors.fill: parent; spacing: 8
+            TextField { id: srcNameField; Layout.fillWidth: true; placeholderText: "Nombre (ej. Satélite o Streaming Icecast)" }
+            ComboBox {
+                id: srcProtoBox; Layout.fillWidth: true
+                model: ["shoutcast", "icecast", "audio_input", "rtp_opus", "rtp_pcm", "tcp_pcm", "srt", "rtmp", "qpsk"]
+                onCurrentTextChanged: {
+                    if (currentText === "audio_input") srcEndpointField.text = "default";
+                    else if (currentText === "shoutcast" || currentText === "icecast") srcEndpointField.text = "http://";
+                    else srcEndpointField.text = "5004";
+                }
+            }
+            ComboBox { id: srcChanBox; Layout.fillWidth: true; model: ["sat", "ip1", "ip2", "mic1", "mic2", "pc"] }
+            TextField { id: srcEndpointField; Layout.fillWidth: true; text: "http://"; placeholderText: "URL, URI SRT o puerto (ej. 5004)" }
+            Button {
+                Layout.fillWidth: true; text: "Crear y Conectar"
+                onClicked: {
+                    var nm = srcNameField.text.trim();
+                    if (nm.length === 0) nm = "Enlace " + srcProtoBox.currentText;
+                    var ep = srcEndpointField.text.trim();
+                    var sid = "src_" + Date.now();
+                    engineClient.sendPost("/api/v1/sources/create", JSON.stringify({
+                        id: sid,
+                        name: nm,
+                        type: srcProtoBox.currentText === "qpsk" ? "satellite" : srcProtoBox.currentText,
+                        channel_key: srcChanBox.currentText,
+                        endpoint: (ep.indexOf("://") >= 0 || srcProtoBox.currentText === "audio_input") ? ep : (srcProtoBox.currentText + "://0.0.0.0:" + ep)
+                    }));
+                    var pMatch = ep.match(/:(\d{2,5})(?:\/|$)/);
+                    var portNum = /^\d+$/.test(ep) ? parseInt(ep, 10) : (pMatch ? parseInt(pMatch[1], 10) : 5004);
+                    engineClient.sendPost("/api/v1/sources/connect", JSON.stringify({
+                        source_id: sid,
+                        protocol: srcProtoBox.currentText,
+                        endpoint: ep,
+                        port: portNum
+                    }));
+                    sourceCreateDialog.close();
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: cartAssignDialog
+        title: "Asignar Efecto a Cartuchera (Banco " + (win.selectedCartBank + 1) + ")"
+        modal: true
+        width: 440; height: 380
+        anchors.centerIn: parent
+        ColumnLayout {
+            anchors.fill: parent; spacing: 8
+            TextField { id: cartPadLabelField; Layout.fillWidth: true; placeholderText: "Etiqueta del Pad (ej. ID Estación)" }
+            Text {
+                visible: engineClient.mediaItems.length === 0
+                text: "No hay audios en la biblioteca. Importa archivos en Biblioteca Media primero."
+                color: "#F59E0B"; wrapMode: Text.WordWrap; Layout.fillWidth: true
+            }
+            ListView {
+                Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                model: engineClient.mediaItems
+                delegate: ItemDelegate {
+                    width: ListView.view.width
+                    text: modelData.title + " — " + modelData.artist
+                    onClicked: {
+                        var colors = ["#EF4444", "#F59E0B", "#10B981", "#3B82F6", "#8B5CF6", "#EC4899"];
+                        var slot = engineClient.cartPads.filter(function(p) { return (p.bank || 0) === win.selectedCartBank }).length;
+                        var lbl = cartPadLabelField.text.trim().length > 0 ? cartPadLabelField.text.trim() : modelData.title;
+                        engineClient.sendPost("/api/v1/cart/assign", JSON.stringify({
+                            media_id: modelData.id,
+                            label: lbl,
+                            bank: win.selectedCartBank,
+                            slot: slot,
+                            category: "SFX",
+                            color: colors[slot % colors.length],
+                            shortcut: slot < 12 ? ("F" + (slot + 1)) : ""
+                        }));
+                        cartPadLabelField.text = "";
+                        cartAssignDialog.close();
+                    }
                 }
             }
         }
@@ -46,6 +177,17 @@ ApplicationWindow {
         standardButtons: Dialog.Yes | Dialog.No
         Label { text: "¿Confirmas detener la emisión principal al aire?"; color: "#F1F3F8" }
         onAccepted: engineClient.sendPost("/api/v1/playback/stop")
+    }
+
+    property bool setupPrompted: false
+    Connections {
+        target: engineClient
+        function onSecondaryChanged() {
+            if (engineClient.connected && !engineClient.setupCompleted && !win.setupPrompted) {
+                win.setupPrompted = true
+                setupDialog.open()
+            }
+        }
     }
 
     Timer {
@@ -89,6 +231,24 @@ ApplicationWindow {
                     radius: 5; color: "#141824"; border.color: "#293044"
                     implicitWidth: stLbl.implicitWidth + 20; implicitHeight: 28
                     Text { id: stLbl; anchors.centerIn: parent; text: "● Estación: " + engineClient.stationName; color: "#22C55E"; font.pixelSize: 11; font.bold: true }
+                }
+                Button {
+                    height: 28
+                    text: "🕒 HTH Hora"
+                    onClicked: engineClient.sendPost("/api/v1/hth/announce", "{}")
+                }
+                Button {
+                    height: 28
+                    text: "⚙ Setup"
+                    onClicked: {
+                        qSetupName.text = engineClient.stationSetup.station_name || ""
+                        qSetupFreq.text = engineClient.stationSetup.frequency || ""
+                        qSetupMusic.text = engineClient.stationSetup.music_base_dir || ""
+                        qSetupHth.text = engineClient.stationSetup.hth_folder || ""
+                        qSetupHthEn.checked = engineClient.stationSetup.hth_enabled === true
+                        qSetupNp.text = engineClient.stationSetup.nowplaying_path || "data/nowplaying.txt"
+                        setupDialog.open()
+                    }
                 }
                 Button {
                     height: 28
@@ -321,7 +481,13 @@ ApplicationWindow {
                                 RowLayout {
                                     Text { text: "Cartuchera / Efectos"; color: "#F1F3F8"; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
                                     ComboBox { model: ["Banco 1", "Banco 2"]; onCurrentIndexChanged: win.selectedCartBank = currentIndex }
+                                    Button { text: "+ Pad"; onClicked: cartAssignDialog.open() }
                                     Button { text: "Stop All"; onClicked: engineClient.sendPost("/api/v1/cart/stop", "{}") }
+                                }
+                                Text {
+                                    visible: engineClient.cartPads.filter(function(p) { return (p.bank || 0) === win.selectedCartBank }).length === 0
+                                    text: "Sin pads en este banco. Pulsa '+ Pad' para asignar tus efectos."
+                                    color: "#6F7A8E"; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.WordWrap
                                 }
                                 GridView {
                                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true
@@ -355,7 +521,15 @@ ApplicationWindow {
                             radius: 7; color: "#141824"; border.color: "#293044"
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 8
-                                Text { text: "Enlaces, Satélite y Fuentes"; color: "#F1F3F8"; font.bold: true; font.pixelSize: 12 }
+                                RowLayout {
+                                    Text { text: "Enlaces, Satélite y Fuentes"; color: "#F1F3F8"; font.bold: true; font.pixelSize: 12; Layout.fillWidth: true }
+                                    Button { text: "+ Fuente"; onClicked: sourceCreateDialog.open() }
+                                }
+                                Text {
+                                    visible: engineClient.sources.length === 0
+                                    text: "Sin enlaces configurados. Pulsa '+ Fuente' para agregar RTP/Opus, SRT, TCP o RTMP."
+                                    color: "#6F7A8E"; font.pixelSize: 10; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                                }
                                 ListView {
                                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 5
                                     model: engineClient.sources
@@ -372,6 +546,7 @@ ApplicationWindow {
                                             Text { text: modelData.status.toUpperCase(); color: modelData.status === "on_air" ? "#22C55E" : "#A0A9BA"; font.bold: true; font.pixelSize: 9 }
                                             Button { text: "CUE"; onClicked: engineClient.sendPost("/api/v1/sources/cue", JSON.stringify({ source_id: modelData.id })) }
                                             Button { text: "STBY"; onClicked: engineClient.sendPost("/api/v1/sources/standby", JSON.stringify({ source_id: modelData.id })) }
+                                            Button { text: "AIR"; onClicked: engineClient.sendPost("/api/v1/sources/to-air", JSON.stringify({ source_id: modelData.id })) }
                                             Button { text: "SWAP"; onClicked: engineClient.sendPost("/api/v1/sources/swap-to-air", JSON.stringify({ source_id: modelData.id })) }
                                         }
                                     }
@@ -486,7 +661,17 @@ ApplicationWindow {
                             ColumnLayout {
                                 anchors.fill: parent; anchors.margins: 8; spacing: 6
                                 Text { text: "Playlist Maker"; color: "#F1F3F8"; font.bold: true; font.pixelSize: 11 }
-                                ComboBox { id: pmGenreBox; Layout.fillWidth: true; model: ["Pop Internacional", "Rock", "Electrónica", "Todos"] }
+                                ComboBox {
+                                    id: pmGenreBox; Layout.fillWidth: true
+                                    model: {
+                                        var g = ["Todos"];
+                                        for (var i = 0; i < engineClient.mediaItems.length; ++i) {
+                                            var gen = engineClient.mediaItems[i].genre;
+                                            if (gen && g.indexOf(gen) < 0) g.push(gen);
+                                        }
+                                        return g;
+                                    }
+                                }
                                 Button {
                                     Layout.fillWidth: true; text: "Generar Playlist"
                                     onClicked: engineClient.sendPost("/api/v1/playlist/generate",
@@ -684,18 +869,56 @@ ApplicationWindow {
                     }
                 }
 
-                // TAB 5: COMERCIALES (PROOF OF PLAY)
+                // TAB 5: COMERCIALES (TRAFFIC REAL + PROOF OF PLAY)
                 Rectangle {
                     color: "#141824"; border.color: "#293044"; radius: 7
                     ColumnLayout {
                         anchors.fill: parent; anchors.margins: 12; spacing: 8
-                        Text { text: "Comerciales y Proof of Play Verificable"; color: "#A78BFA"; font.bold: true; font.pixelSize: 15 }
+                        RowLayout {
+                            Text { text: "Tráfico Comercial y Proof of Play Verificable"; color: "#A78BFA"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                            Button { text: "⚙ Setup Emisora"; onClicked: setupDialog.open() }
+                            Button { text: "🕒 HTH Hora"; onClicked: engineClient.sendPost("/api/v1/hth/announce", "{}") }
+                            Button { text: "▶ Insertar Tanda"; onClicked: engineClient.sendPost("/api/v1/commercials/insert-block", "{}") }
+                        }
+                        RowLayout {
+                            spacing: 6
+                            TextField { id: qComClient; placeholderText: "Cliente"; Layout.preferredWidth: 140 }
+                            TextField { id: qComCamp; placeholderText: "Campaña"; Layout.preferredWidth: 140 }
+                            TextField { id: qComTitle; placeholderText: "Título Spot"; Layout.preferredWidth: 160 }
+                            ComboBox {
+                                id: qComMedia; Layout.fillWidth: true
+                                textRole: "title"
+                                model: engineClient.mediaItems
+                            }
+                            TextField { id: qComSched; text: "10"; Layout.preferredWidth: 60 }
+                            Button {
+                                text: "+ Programar Pauta"
+                                onClicked: {
+                                    if (qComMedia.currentIndex < 0 || engineClient.mediaItems.length === 0) return;
+                                    var m = engineClient.mediaItems[qComMedia.currentIndex];
+                                    var schedCount = parseInt(qComSched.text, 10);
+                                    if (isNaN(schedCount) || schedCount <= 0) schedCount = 10;
+                                    engineClient.sendPost("/api/v1/commercials", JSON.stringify({
+                                        client: qComClient.text || "Anunciante",
+                                        campaign: qComCamp.text || "Campaña",
+                                        title: qComTitle.text || m.title,
+                                        media_id: m.id,
+                                        scheduled: schedCount
+                                    }));
+                                    qComClient.text = ""; qComCamp.text = ""; qComTitle.text = "";
+                                }
+                            }
+                        }
                         ListView {
                             Layout.fillWidth: true; Layout.fillHeight: true; clip: true
                             model: engineClient.commercials
                             delegate: Rectangle {
                                 width: ListView.view.width; height: 32; color: index % 2 === 0 ? "#111621" : "#151B28"
-                                Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 8; color: "#F1F3F8"; text: modelData.client + " — " + modelData.title + " | Confirmados: " + modelData.confirmed + " / " + modelData.scheduled }
+                                RowLayout {
+                                    anchors.fill: parent; anchors.margins: 6
+                                    Text { Layout.fillWidth: true; color: "#F1F3F8"; text: modelData.client + " (" + modelData.campaign + ") — " + modelData.title + " | Confirmados: " + modelData.confirmed + " / " + modelData.scheduled }
+                                    Button { text: "✕"; onClicked: engineClient.sendPost("/api/v1/commercials/delete", JSON.stringify({ id: modelData.id })) }
+                                }
                             }
                         }
                     }
@@ -708,8 +931,9 @@ ApplicationWindow {
                         anchors.fill: parent; anchors.margins: 12; spacing: 8
                         RowLayout {
                             Text { text: "Biblioteca Multimedia"; color: "#A78BFA"; font.bold: true; font.pixelSize: 15; Layout.fillWidth: true }
+                            TextField { id: scanDirField; Layout.preferredWidth: 260; placeholderText: "Ruta carpeta de música (ej. /Musica)" }
                             Button { text: "Verificar Archivos"; onClicked: { engineClient.sendPost("/api/v1/media/verify"); engineClient.refreshAll() } }
-                            Button { text: "Escanear data/media"; onClicked: { engineClient.sendPost("/api/v1/media/scan"); engineClient.refreshAll() } }
+                            Button { text: "Importar Carpeta"; onClicked: { var d = scanDirField.text.trim(); engineClient.sendPost("/api/v1/media/scan", JSON.stringify({ dir: d.length > 0 ? d : "data/media" })); engineClient.refreshAll() } }
                         }
                         ListView {
                             Layout.fillWidth: true; Layout.fillHeight: true; clip: true

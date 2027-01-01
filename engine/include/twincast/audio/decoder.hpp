@@ -12,6 +12,10 @@ struct DecodedAudioInfo {
     uint32_t sample_rate = 44100;
     uint32_t channels = 2;
     int64_t duration_ms = 0;
+    std::string title;
+    std::string artist;
+    std::string album;
+    std::string genre;
     std::vector<float> pcm_interleaved; // Stereo 44100 Hz float32
     std::vector<float> waveform_peaks;  // Normalized [0..1] envelope (e.g. 128 bins)
 };

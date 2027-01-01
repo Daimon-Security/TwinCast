@@ -1,6 +1,9 @@
 #include "twincast/gateway/http_ws_server.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <cerrno>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -24,15 +27,40 @@ namespace {
 
 std::string json_str_field(const std::string& body, const std::string& key) {
     std::string pat = "\"" + key + "\"";
-    auto p = body.find(pat);
-    if (p == std::string::npos) return "";
-    p = body.find(':', p + pat.size());
-    if (p == std::string::npos) return "";
-    auto q1 = body.find('"', p + 1);
-    if (q1 == std::string::npos) return "";
-    auto q2 = body.find('"', q1 + 1);
-    if (q2 == std::string::npos) return "";
-    return body.substr(q1 + 1, q2 - q1 - 1);
+    size_t pos = 0;
+    while ((pos = body.find(pat, pos)) != std::string::npos) {
+        size_t p = pos + pat.size();
+        while (p < body.size() && std::isspace(static_cast<unsigned char>(body[p]))) ++p;
+        if (p >= body.size() || body[p] != ':') {
+            pos += pat.size();
+            continue;
+        }
+        ++p;
+        while (p < body.size() && std::isspace(static_cast<unsigned char>(body[p]))) ++p;
+        if (p >= body.size() || body[p] != '"') return "";
+        ++p;
+        std::string out;
+        while (p < body.size()) {
+            char c = body[p++];
+            if (c == '"') return out;
+            if (c == '\\' && p < body.size()) {
+                char esc = body[p++];
+                switch (esc) {
+                    case '"': out.push_back('"'); break;
+                    case '\\': out.push_back('\\'); break;
+                    case '/': out.push_back('/'); break;
+                    case 'n': out.push_back('\n'); break;
+                    case 'r': out.push_back('\r'); break;
+                    case 't': out.push_back('\t'); break;
+                    default: out.push_back(esc); break;
+                }
+            } else {
+                out.push_back(c);
+            }
+        }
+        return "";
+    }
+    return "";
 }
 
 double json_num_field(const std::string& body, const std::string& key, double def = 0.0) {
@@ -247,12 +275,26 @@ void HttpWsServer::handle_client(SocketHandle client_fd) {
     std::string headers = req.substr(0, hdr_end);
     std::string body = req.substr(hdr_end + 4);
 
-    // Check Content-Length for POST/PUT bodies
+    // Check Content-Length for POST/PUT bodies (with 32 MB cap and exception guard)
     size_t content_len = 0;
     auto cl_pos = headers.find("Content-Length:");
     if (cl_pos == std::string::npos) cl_pos = headers.find("content-length:");
     if (cl_pos != std::string::npos) {
-        content_len = static_cast<size_t>(std::stoul(headers.substr(cl_pos + 15)));
+        try {
+            content_len = static_cast<size_t>(std::stoul(headers.substr(cl_pos + 15)));
+        } catch (...) {
+            std::string r400 = "HTTP/1.1 400 Bad Request\r\nContent-Length: 11\r\n\r\nBad Request";
+            send_all(client_fd, r400.data(), r400.size());
+            close_socket(client_fd);
+            return;
+        }
+        constexpr size_t kMaxBodyBytes = 32ULL * 1024ULL * 1024ULL;
+        if (content_len > kMaxBodyBytes) {
+            std::string r413 = "HTTP/1.1 413 Payload Too Large\r\nContent-Length: 17\r\n\r\nPayload Too Large";
+            send_all(client_fd, r413.data(), r413.size());
+            close_socket(client_fd);
+            return;
+        }
     }
     while (body.size() < content_len) {
         auto r = ::recv(client_fd, buf, static_cast<int>(sizeof(buf)), 0);
@@ -761,6 +803,48 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         else controller_.stop_cart(pid);
         return "{\"ok\":true}";
     }
+    if (method == "POST" && path == "/api/v1/cart/assign") {
+        std::string media_id = json_str_field(body, "media_id");
+        std::string file_path = json_str_field(body, "file_path");
+        std::string label = json_str_field(body, "label");
+        if (!media_id.empty() && file_path.empty()) {
+            auto mi = db_.get_media_item(media_id);
+            if (mi.id.empty()) { status_code = 404; return "{\"ok\":false,\"error\":\"Media not found\"}"; }
+            file_path = mi.file_path;
+            if (label.empty()) label = mi.title;
+        }
+        if (file_path.empty()) { status_code = 400; return "{\"ok\":false,\"error\":\"media_id or file_path required\"}"; }
+        db::CartPadRecord pad;
+        pad.id = json_str_field(body, "id");
+        if (pad.id.empty()) pad.id = "pad_" + std::to_string(now_epoch_ms());
+        pad.station_id = st_id;
+        pad.bank_index = static_cast<int>(json_num_field(body, "bank", 0));
+        pad.slot_index = static_cast<int>(json_num_field(body, "slot", 0));
+        pad.label = label.empty() ? std::filesystem::path(file_path).stem().string() : label;
+        pad.category = json_str_field(body, "category");
+        if (pad.category.empty()) pad.category = "SFX";
+        pad.media_id = media_id;
+        pad.file_path = file_path;
+        pad.color_hex = json_str_field(body, "color");
+        if (pad.color_hex.empty()) pad.color_hex = "#8B5CF6";
+        pad.shortcut_key = json_str_field(body, "shortcut");
+        pad.gain_db = static_cast<float>(json_num_field(body, "gain_db", 0.0));
+        if (db_.upsert_cart_pad(pad)) {
+            broadcast_ws_event("cart.updated", "{\"pad_id\":\"" + json_escape(pad.id) + "\"}");
+            return "{\"ok\":true,\"id\":\"" + json_escape(pad.id) + "\"}";
+        }
+        status_code = 500;
+        return "{\"ok\":false}";
+    }
+    if (method == "POST" && path == "/api/v1/cart/delete") {
+        std::string pid = json_str_field(body, "pad_id");
+        if (db_.delete_cart_pad(pid)) {
+            broadcast_ws_event("cart.updated", "{\"deleted\":\"" + json_escape(pid) + "\"}");
+            return "{\"ok\":true}";
+        }
+        status_code = 404;
+        return "{\"ok\":false}";
+    }
 
     // Mixer
     if (method == "POST" && path == "/api/v1/mixer/channel") {
@@ -799,6 +883,24 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         os << "]";
         return os.str();
     }
+    if (method == "POST" && path == "/api/v1/sources/create") {
+        db::AudioSourceRecord s;
+        s.id = json_str_field(body, "id");
+        if (s.id.empty()) s.id = "src_" + std::to_string(now_epoch_ms());
+        s.station_id = st_id;
+        s.name = json_str_field(body, "name");
+        if (s.name.empty()) { status_code = 400; return "{\"ok\":false,\"error\":\"name required\"}"; }
+        s.type = json_str_field(body, "type");
+        if (s.type.empty()) s.type = "ip";
+        s.channel_key = json_str_field(body, "channel_key");
+        if (s.channel_key.empty()) s.channel_key = "ip1";
+        s.endpoint = json_str_field(body, "endpoint");
+        s.status = "standby";
+        s.latency_ms = static_cast<int>(json_num_field(body, "latency_ms", 120));
+        s.bitrate_kbps = static_cast<int>(json_num_field(body, "bitrate_kbps", 128));
+        s.auto_failover = json_bool_field(body, "auto_failover", false);
+        return db_.upsert_source(s) ? "{\"ok\":true,\"id\":\"" + json_escape(s.id) + "\"}" : "{\"ok\":false}";
+    }
     if (method == "POST" && path == "/api/v1/sources/cue") {
         std::string err;
         return controller_.cue_source(json_str_field(body, "source_id"), "Operador", err) ? "{\"ok\":true}" : "{\"ok\":false}";
@@ -826,8 +928,10 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         std::string proto = json_str_field(body, "protocol");
         std::string endpoint = json_str_field(body, "endpoint");
         int port_num = static_cast<int>(json_num_field(body, "port", 5004));
+        if (port_num < 1 || port_num > 65535) port_num = 5004;
         auto src = db_.get_source(src_id);
         if (src.id.empty()) { status_code = 404; return "{\"ok\":false,\"error\":\"Source not found\"}"; }
+        if (endpoint.empty()) endpoint = src.endpoint;
         std::lock_guard rlock(recv_mutex_);
         auto& r = receivers_[src_id];
         if (!r) r = std::make_unique<links::StreamReceiver>();
@@ -838,9 +942,9 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         if (proto == "rtp_opus") started = r->start_rtp_listener(src.channel_key, static_cast<uint16_t>(port_num), true, cb);
         else if (proto == "rtp_pcm") started = r->start_rtp_listener(src.channel_key, static_cast<uint16_t>(port_num), false, cb);
         else if (proto == "tcp_pcm") started = r->start_tcp_pcm_listener(src.channel_key, static_cast<uint16_t>(port_num), cb);
-        else if (proto == "pulse") started = r->start_pulse_capture(src.channel_key, cb);
+        else if (proto == "pulse" || proto == "audio_input") started = r->start_pulse_capture(src.channel_key, cb);
         else if (proto == "srt") started = r->start_srt_listener(src.channel_key, endpoint, cb);
-        else if (proto == "rtmp") started = r->start_ffmpeg_stream(src.channel_key, endpoint, cb);
+        else if (proto == "rtmp" || proto == "shoutcast" || proto == "icecast" || proto == "http") started = r->start_ffmpeg_stream(src.channel_key, endpoint, cb);
         else if (proto == "qpsk") started = r->start_qpsk_receiver(src.channel_key, static_cast<uint16_t>(port_num), 12500.0, 27500, cb);
         if (started) {
             audio_.set_source_feed(src.channel_key, true, src.status == "on_air", src.status == "cued");
@@ -983,8 +1087,89 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         return os.str();
     }
     if (method == "POST" && path == "/api/v1/media/scan") {
-        int count = db_.scan_media_directory(st_id, "data/media");
+        std::string dir = json_str_field(body, "dir");
+        if (dir.empty()) dir = "data/media";
+        int count = db_.scan_media_directory(st_id, dir);
         return "{\"ok\":true,\"imported\":" + std::to_string(count) + "}";
+    }
+    if (method == "POST" && path == "/api/v1/media/upload") {
+        std::string fname = json_str_field(body, "filename");
+        std::string b64 = json_str_field(body, "data_base64");
+        if (fname.empty() || b64.empty()) {
+            status_code = 400;
+            return "{\"ok\":false,\"error\":\"filename and data_base64 required\"}";
+        }
+        std::string safe_name = std::filesystem::path(fname).filename().string();
+        if (safe_name.empty() || safe_name == "." || safe_name == ".." ||
+            safe_name.find('/') != std::string::npos || safe_name.find('\\') != std::string::npos) {
+            status_code = 400;
+            return "{\"ok\":false,\"error\":\"Invalid filename\"}";
+        }
+        std::error_code ec;
+        std::filesystem::create_directories("data/media", ec);
+        std::filesystem::path dest = std::filesystem::path("data/media") / safe_name;
+        if (std::filesystem::exists(dest, ec)) {
+            dest = std::filesystem::path("data/media") /
+                   (dest.stem().string() + "_" + std::to_string(now_epoch_ms()) + dest.extension().string());
+        }
+
+        std::string clean_b64;
+        clean_b64.reserve(b64.size());
+        for (char c : b64) {
+            if (!std::isspace(static_cast<unsigned char>(c))) clean_b64.push_back(c);
+        }
+        if (clean_b64.empty() || (clean_b64.size() % 4) != 0) {
+            status_code = 400;
+            return "{\"ok\":false,\"error\":\"Invalid base64 payload length\"}";
+        }
+        std::vector<unsigned char> raw((clean_b64.size() * 3) / 4 + 4);
+        int decoded_len = EVP_DecodeBlock(raw.data(), reinterpret_cast<const unsigned char*>(clean_b64.data()),
+                                          static_cast<int>(clean_b64.size()));
+        if (decoded_len < 0) {
+            status_code = 400;
+            return "{\"ok\":false,\"error\":\"Invalid base64 payload\"}";
+        }
+        size_t pad = 0;
+        if (!clean_b64.empty() && clean_b64.back() == '=') ++pad;
+        if (clean_b64.size() >= 2 && clean_b64[clean_b64.size() - 2] == '=') ++pad;
+        size_t actual_len = static_cast<size_t>(decoded_len) > pad ? static_cast<size_t>(decoded_len) - pad : 0;
+
+        {
+            std::ofstream ofs(dest, std::ios::binary);
+            ofs.write(reinterpret_cast<const char*>(raw.data()), static_cast<std::streamsize>(actual_len));
+        }
+
+        auto probe = audio::AudioDecoder::probe_file(dest.string());
+        if (!probe.ok) {
+            std::filesystem::remove(dest, ec);
+            status_code = 400;
+            return "{\"ok\":false,\"error\":\"Unsupported or invalid audio file\"}";
+        }
+        db::MediaItemRecord m;
+        m.id = "m_" + std::to_string(now_epoch_ms());
+        m.station_id = st_id;
+        m.title = json_str_field(body, "title");
+        if (m.title.empty()) m.title = dest.stem().string();
+        m.artist = json_str_field(body, "artist");
+        if (m.artist.empty()) m.artist = "Importado";
+        m.album = "Subido";
+        m.genre = json_str_field(body, "genre");
+        if (m.genre.empty()) m.genre = "General";
+        m.category = json_str_field(body, "category");
+        if (m.category.empty()) m.category = "Música A";
+        m.content_type = json_str_field(body, "content_type");
+        if (m.content_type.empty()) m.content_type = "music";
+        m.file_path = dest.string();
+        m.duration_ms = probe.duration_ms;
+        m.sample_rate = static_cast<int>(probe.sample_rate);
+        m.channels = static_cast<int>(probe.channels);
+        m.file_status = "ok";
+        if (!db_.upsert_media_item(m)) {
+            status_code = 500;
+            return "{\"ok\":false,\"error\":\"DB insert failed\"}";
+        }
+        return "{\"ok\":true,\"id\":\"" + json_escape(m.id) + "\",\"title\":\"" + json_escape(m.title) +
+               "\",\"duration_ms\":" + std::to_string(m.duration_ms) + "}";
     }
     if (method == "POST" && path == "/api/v1/media/verify") {
         int missing = db_.verify_media_files(st_id);
@@ -1016,6 +1201,63 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         os << "]";
         return os.str();
     }
+    if (method == "GET" && path == "/api/v1/station/setup") {
+        auto st = controller_.get_active_station();
+        std::string done = db_.get_config("setup_completed", st.id.empty() ? "0" : "1");
+        return "{\"setup_completed\":" + std::string(done == "1" ? "true" : "false") +
+               ",\"station_name\":\"" + json_escape(db_.get_config("station_name", st.name)) +
+               "\",\"frequency\":\"" + json_escape(db_.get_config("frequency", st.frequency)) +
+               "\",\"music_base_dir\":\"" + json_escape(db_.get_config("music_base_dir", "")) +
+               "\",\"hth_folder\":\"" + json_escape(db_.get_config("hth_folder", "")) +
+               "\",\"hth_enabled\":" + std::string(db_.get_config("hth_enabled", "0") == "1" ? "true" : "false") +
+               ",\"nowplaying_path\":\"" + json_escape(db_.get_config("nowplaying_path", "data/nowplaying.txt")) + "\"}";
+    }
+    if (method == "POST" && path == "/api/v1/station/setup") {
+        std::string name = json_str_field(body, "station_name");
+        if (name.empty()) name = "Mi Emisora FM";
+        std::string freq = json_str_field(body, "frequency");
+        if (freq.empty()) freq = "96.9 FM";
+        std::string music_dir = json_str_field(body, "music_base_dir");
+        std::string hth_dir = json_str_field(body, "hth_folder");
+        bool hth_en = json_bool_field(body, "hth_enabled", !hth_dir.empty());
+        std::string np_path = json_str_field(body, "nowplaying_path");
+        if (np_path.empty()) np_path = "data/nowplaying.txt";
+
+        db::StationRecord sr;
+        sr.id = st_id;
+        sr.name = name;
+        sr.frequency = freq;
+        sr.network_name = json_str_field(body, "network_name");
+        if (sr.network_name.empty()) sr.network_name = name;
+        sr.studio_name = json_str_field(body, "studio_name");
+        if (sr.studio_name.empty()) sr.studio_name = "Estudio Central";
+        sr.timezone = json_str_field(body, "timezone");
+        if (sr.timezone.empty()) sr.timezone = "Local";
+        sr.automation_mode = "AUTO";
+        db_.create_station(sr);
+
+        db_.set_config("setup_completed", "1");
+        db_.set_config("station_name", name);
+        db_.set_config("frequency", freq);
+        db_.set_config("music_base_dir", music_dir);
+        db_.set_config("hth_folder", hth_dir);
+        db_.set_config("hth_enabled", hth_en ? "1" : "0");
+        db_.set_config("nowplaying_path", np_path);
+
+        int imported = 0;
+        if (!music_dir.empty()) {
+            imported = db_.scan_media_directory(st_id, music_dir);
+        }
+        std::string sw_err;
+        controller_.switch_station(st_id, sw_err);
+        return "{\"ok\":true,\"imported\":" + std::to_string(imported) + "}";
+    }
+    if (method == "POST" && path == "/api/v1/hth/announce") {
+        std::string err;
+        if (controller_.announce_hth_hour(err)) return "{\"ok\":true}";
+        status_code = 400;
+        return "{\"ok\":false,\"error\":\"" + json_escape(err) + "\"}";
+    }
     if (method == "POST" && path == "/api/v1/commercials") {
         db::CommercialSpotRecord s;
         s.id = "com_" + std::to_string(now_epoch_ms());
@@ -1024,9 +1266,19 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         s.campaign_name = json_str_field(body, "campaign");
         s.title = json_str_field(body, "title");
         s.media_id = json_str_field(body, "media_id");
-        if (s.media_id.empty()) s.media_id = "m_spot_banco";
+        if (s.media_id.empty()) { status_code = 400; return "{\"ok\":false,\"error\":\"media_id required\"}"; }
         s.plays_scheduled = static_cast<int>(json_num_field(body, "scheduled", 10));
-        return db_.upsert_commercial(s) ? "{\"ok\":true}" : "{\"ok\":false}";
+        return db_.upsert_commercial(s) ? "{\"ok\":true,\"id\":\"" + json_escape(s.id) + "\"}" : "{\"ok\":false}";
+    }
+    if (method == "POST" && path == "/api/v1/commercials/insert-block") {
+        std::string err;
+        int n = controller_.insert_commercial_block(err);
+        if (n > 0) return "{\"ok\":true,\"inserted\":" + std::to_string(n) + "}";
+        status_code = 400;
+        return "{\"ok\":false,\"error\":\"" + json_escape(err) + "\"}";
+    }
+    if (method == "POST" && path == "/api/v1/commercials/delete") {
+        return db_.delete_commercial(json_str_field(body, "id")) ? "{\"ok\":true}" : "{\"ok\":false}";
     }
     if (method == "GET" && path == "/api/v1/recordings") {
         auto recs = db_.get_recordings(st_id);
