@@ -85,6 +85,7 @@ Si **TwinCast Radio Suite Pro** es útil para tu emisora o proyecto, puedes apoy
 | Método | Dirección / Enlace |
 | :--- | :--- |
 | **PayPal** | [paypal.me/xtrematelco](https://paypal.me/xtrematelco) |
+| **Bitcoin (BTC)** | `154rkHQWSQd8z7SvggYqH6MoMyZSEM46Xw` |
 | **Ethereum (ETH / EVM)** | `0xa6675ae84224b28dbcc7ec1cff65fab497b7a360` |
 | **Solana (SOL)** | `BAf6qx9wf9Qsx8rqb2tgfxwLB8SpUPtBN6W9NJstTEeq` |
 
