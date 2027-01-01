@@ -130,9 +130,10 @@ jobs:
           mkdir -p AppDir/usr/bin AppDir/usr/share/twincast
           cp build/twincast-engine build/desktop-qt/twincast-desktop AppDir/usr/bin/
           cp -r ui plugins config AppDir/usr/share/twincast/
+          cp assets/icons/twincast-256.png twincast.png
           QMAKE=/usr/lib/qt6/bin/qmake QML_SOURCES_PATHS="$PWD/desktop-qt/qml" ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run \
             --appdir AppDir -e AppDir/usr/bin/twincast-desktop -e AppDir/usr/bin/twincast-engine \
-            -d assets/linux/twincast.desktop -i assets/icons/twincast-256.png --plugin qt --output appimage
+            -d assets/linux/twincast.desktop -i twincast.png --plugin qt --output appimage
           mv TwinCast*.AppImage TwinCast.AppImage
           sha256sum TwinCast.deb TwinCast.AppImage TwinCast-Linux-x64.zip
 
