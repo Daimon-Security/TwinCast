@@ -618,10 +618,18 @@ void AudioEngine::render_audio(float* stereo_out, size_t frames) {
             update_ch_meters(key, ch_buf_.data(), frames);
         }
 
-        // Soft limiter on Master AIR and PFL buses
+        // Smooth soft-saturation limiter on Master AIR and PFL buses (no harsh digital clipping)
+        auto soft_limit = [](float x) -> float {
+            constexpr float thresh = 0.85f;
+            float ax = std::fabs(x);
+            if (ax <= thresh) return x;
+            float sign = (x < 0.0f) ? -1.0f : 1.0f;
+            float excess = (ax - thresh) / (1.0f - thresh);
+            return sign * (thresh + (1.0f - thresh) * std::tanh(excess));
+        };
         for (size_t i = 0; i < samples; ++i) {
-            stereo_out[i] = std::clamp(stereo_out[i], -0.99f, 0.99f);
-            pfl_buf_[i] = std::clamp(pfl_buf_[i], -0.99f, 0.99f);
+            stereo_out[i] = soft_limit(stereo_out[i]);
+            pfl_buf_[i] = soft_limit(pfl_buf_[i]);
         }
         update_ch_meters("air", stereo_out, frames);
     }

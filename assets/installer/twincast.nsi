@@ -1,6 +1,6 @@
 !include "MUI2.nsh"
 
-Name "TwinCast Radio Suite Pro 4.2.0"
+Name "TwinCast Radio Suite Pro 4.3.2"
 OutFile "TwinCast-Setup.exe"
 InstallDir "$PROGRAMFILES64\TwinCast Radio Suite Pro"
 InstallDirRegKey HKLM "Software\TwinCast\RadioSuitePro" "InstallDir"

@@ -68,7 +68,8 @@ private:
             wf.nAvgBytesPerSec = wf.nSamplesPerSec * wf.nBlockAlign;
 
             REFERENCE_TIME dur = 200000; // 20 ms
-            if (SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, 0, dur, 0, &wf, nullptr)) &&
+            const DWORD stream_flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+            if (SUCCEEDED(client->Initialize(AUDCLNT_SHAREMODE_SHARED, stream_flags, dur, 0, &wf, nullptr)) &&
                 SUCCEEDED(client->GetService(IID_PPV_ARGS(&render)))) {
                 UINT32 buf_frames = 0;
                 client->GetBufferSize(&buf_frames);

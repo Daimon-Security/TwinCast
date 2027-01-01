@@ -356,7 +356,8 @@ window.addCommercial = async () => {
 
 // Load Data
 async function refreshStations() {
-  state.stations = await apiGet("/stations");
+  const res = await apiGet("/stations");
+  state.stations = Array.isArray(res) ? res : [];
   const sel = document.getElementById("stationSelect");
   sel.innerHTML = state.stations.map(s => `<option value="${s.id}" ${s.active ? "selected" : ""}>${s.name}</option>`).join("");
   const active = state.stations.find(s => s.active) || state.stations[0];
@@ -379,7 +380,8 @@ window.setPlTab = (tab) => {
 };
 
 async function refreshPlaylist() {
-  state.playlist = await apiGet("/playlist");
+  const res = await apiGet("/playlist");
+  state.playlist = Array.isArray(res) ? res : [];
   const playingIdx = state.playlist.findIndex(x => x.status === "playing");
   const nextIdx = state.playlist.findIndex((x, i) => i > playingIdx && (x.status === "queued" || x.status === "prepared" || x.status === "locked"));
   const rows = state.plTab === "upcoming"
@@ -431,7 +433,8 @@ window.toggleLock = async (id, locked) => {
 };
 
 async function refreshCart() {
-  state.cart = await apiGet("/cart");
+  const res = await apiGet("/cart");
+  state.cart = Array.isArray(res) ? res : [];
   renderCart();
 }
 
@@ -679,15 +682,20 @@ window.delClockSlotMini = async (slotId) => {
 };
 
 window.openDeckLoad = async (deckId) => {
-  const items = await apiGet("/media");
-  if (!items.length) return;
+  const res = await apiGet("/media");
+  const items = Array.isArray(res) ? res : [];
+  if (!items.length) {
+    showToast("Biblioteca vacía. Importa o sube audios primero.");
+    return;
+  }
   const idx = (deckId === "deck_a" ? 0 : Math.min(1, items.length - 1));
-  const names = items.slice(0, 8).map((m, i) => `${i + 1}: ${m.title}`).join("\n");
-  const choice = prompt(`Cargar en ${deckId.toUpperCase()} (ingresa número 1-${Math.min(8, items.length)}):\n${names}`, String(idx + 1));
+  const names = items.slice(0, 20).map((m, i) => `${i + 1}: ${m.title}`).join("\n");
+  const choice = prompt(`Cargar en ${deckId.toUpperCase()} (ingresa número 1-${items.length}):\n${names}`, String(idx + 1));
   const pick = parseInt(choice || "", 10) - 1;
   if (!isNaN(pick) && items[pick]) {
-    await apiPost(`/decks/${deckId}/load`, { media_id: items[pick].id });
-    showToast(`Cargado en ${deckId.toUpperCase()}: ${items[pick].title}`);
+    const lr = await apiPost(`/decks/${deckId}/load`, { media_id: items[pick].id });
+    if (lr.ok) showToast(`Cargado en ${deckId.toUpperCase()}: ${items[pick].title}`);
+    else showToast(lr.error || "Error al cargar pista");
   }
 };
 
@@ -989,7 +997,8 @@ function connectWebSocket() {
 // Button Bindings
 document.getElementById("btnPlayPause").onclick = async () => {
   const isPlaying = state.lastTelemetry?.main?.state === "playing";
-  await apiPost(isPlaying ? "/playback/pause" : "/playback/play");
+  const r = await apiPost(isPlaying ? "/playback/pause" : "/playback/play");
+  if (!r.ok) showToast(r.error || "Sin pistas en cola para reproducir");
 };
 document.getElementById("btnStop").onclick = async () => {
   if (await confirmAction("Detener Emisión", "¿Confirmas detener la reproducción principal al aire?")) {
@@ -997,9 +1006,18 @@ document.getElementById("btnStop").onclick = async () => {
   }
 };
 document.getElementById("btnPrev").onclick = () => apiPost("/playback/seek", { position_ms: 0 });
-document.getElementById("btnNext").onclick = () => apiPost("/playback/next");
-document.getElementById("btnFade").onclick = () => apiPost("/playback/fade");
-document.getElementById("btnSegue").onclick = () => apiPost("/playback/segue");
+document.getElementById("btnNext").onclick = async () => {
+  const r = await apiPost("/playback/next");
+  if (!r.ok) showToast(r.error || "No hay siguiente pista en cola");
+};
+document.getElementById("btnFade").onclick = async () => {
+  const r = await apiPost("/playback/fade");
+  if (!r.ok) showToast(r.error || "No hay pista activa para fade");
+};
+document.getElementById("btnSegue").onclick = async () => {
+  const r = await apiPost("/playback/segue");
+  if (!r.ok) showToast(r.error || "No hay siguiente pista para crossfade");
+};
 document.getElementById("btnSac").onclick = async () => {
   state.sacEnabled = !state.sacEnabled;
   await apiPost("/playback/stop-after-current", { enabled: state.sacEnabled });
@@ -1067,6 +1085,7 @@ document.getElementById("btnScanMedia").onclick = async () => {
   const dir = document.getElementById("scanDirInput")?.value.trim() || "data/media";
   const r = await apiPost("/media/scan", { dir });
   showToast(`Escaneo completado: ${r.imported || 0} archivos`);
+  refreshQuickGenres();
   loadSecondaryView("biblioteca");
 };
 document.getElementById("audioUploadInput").onchange = async (e) => {
@@ -1090,6 +1109,7 @@ document.getElementById("audioUploadInput").onchange = async (e) => {
       else showToast(r.error || `Error al subir ${file.name}`);
     }
     showToast(`Subidos ${okCount} de ${files.length} archivos reales`);
+    refreshQuickGenres();
     loadSecondaryView("biblioteca");
   } finally {
     e.target.value = "";

@@ -187,6 +187,7 @@ bool BroadcastController::play(const std::string& actor) {
             db_.add_audit_log(active_station_id_, actor, "PLAYBACK_START", st.title);
             emit_event("playback.started", "{\"title\":\"" + json_escape(st.title) + "\"}");
             emit_event("playlist.updated", "{}");
+            write_nowplaying_txt(st.artist, st.title);
             return true;
         }
     }
@@ -207,6 +208,7 @@ bool BroadcastController::stop_playback(const std::string& actor) {
         if (!current_playlist_item_id_.empty()) {
             db_.update_playlist_item_status(current_playlist_item_id_, "queued");
         }
+        write_nowplaying_txt("", "");
         db_.add_audit_log(active_station_id_, actor, "PLAYBACK_STOP", "Emisión detenida por operador");
         emit_event("playback.stopped", "{}");
         emit_event("playlist.updated", "{}");
@@ -647,7 +649,8 @@ PlaylistGenResult BroadcastController::generate_playlist(const std::string& mode
 bool BroadcastController::start_recording(const std::string& format, const std::string& actor, std::string& out_error) {
     std::string id = "rec_" + std::to_string(now_epoch_ms());
     std::string ext = (format == "mp3") ? "mp3" : "wav";
-    std::string path = "data/recordings/" + active_station_id_ + "_" + id + "." + ext;
+    std::string data_dir = db_.get_config("data_dir", "data");
+    std::string path = (std::filesystem::path(data_dir) / "recordings" / (active_station_id_ + "_" + id + "." + ext)).string();
     if (!recorder_.start(id, path, ext, out_error)) {
         return false;
     }
@@ -734,7 +737,9 @@ void BroadcastController::process_shared_folder_commands(const std::string& cont
 }
 
 void BroadcastController::write_nowplaying_txt(const std::string& artist, const std::string& title) {
-    std::string np_path = db_.get_config("nowplaying_path", "data/nowplaying.txt");
+    std::string data_dir = db_.get_config("data_dir", "data");
+    std::string def_np = (std::filesystem::path(data_dir) / "nowplaying.txt").string();
+    std::string np_path = db_.get_config("nowplaying_path", def_np);
     if (np_path.empty()) return;
     std::error_code ec;
     auto parent = std::filesystem::path(np_path).parent_path();
@@ -742,12 +747,20 @@ void BroadcastController::write_nowplaying_txt(const std::string& artist, const 
     std::filesystem::path tmp = np_path + ".tmp";
     std::ofstream ofs(tmp, std::ios::trunc);
     if (!ofs.is_open()) return;
-    if (title.empty()) {
+    std::string clean_title = title;
+    if (!artist.empty()) {
+        std::string suffix = " — " + artist;
+        if (clean_title.size() > suffix.size() &&
+            clean_title.compare(clean_title.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            clean_title.erase(clean_title.size() - suffix.size());
+        }
+    }
+    if (clean_title.empty()) {
         ofs << "Offline\n";
     } else if (artist.empty() || artist == "Desconocido" || artist == "--") {
-        ofs << title << "\n";
+        ofs << clean_title << "\n";
     } else {
-        ofs << artist << " - " << title << "\n";
+        ofs << artist << " - " << clean_title << "\n";
     }
     ofs.close();
     std::filesystem::rename(tmp, np_path, ec);
@@ -811,23 +824,23 @@ int BroadcastController::insert_commercial_block(std::string& out_error) {
         return 0;
     }
     auto pl = db_.get_playlist(active_station_id_);
-    int next_pos = static_cast<int>(pl.size()) + 1;
+    size_t insert_idx = pl.size();
     for (size_t i = 0; i < pl.size(); ++i) {
         if (pl[i].status == "playing") {
-            next_pos = pl[i].position + 1;
+            insert_idx = i + 1;
             break;
         }
     }
-    int inserted = 0;
+    std::vector<db::PlaylistItemRecord> spot_items;
     for (const auto& s : spots) {
+        if (s.status != "active" && !s.status.empty()) continue;
         if (s.plays_confirmed >= s.plays_scheduled) continue;
         auto m = db_.get_media_item(s.media_id);
         if (m.id.empty()) continue;
         db::PlaylistItemRecord item;
-        item.id = "com_pl_" + std::to_string(now_epoch_ms()) + "_" + std::to_string(inserted);
+        item.id = "com_pl_" + std::to_string(now_epoch_ms()) + "_" + std::to_string(spot_items.size());
         item.station_id = active_station_id_;
-        item.position = next_pos + inserted;
-        item.scheduled_time = format_clock_time(inserted * 30);
+        item.scheduled_time = format_clock_time(static_cast<int>(spot_items.size()) * 30);
         item.media_id = m.id;
         item.content_type = "commercial";
         item.title = s.title.empty() ? m.title : s.title;
@@ -837,31 +850,65 @@ int BroadcastController::insert_commercial_block(std::string& out_error) {
         item.status = "queued";
         item.source_origin = "traffic";
         item.file_path = m.file_path;
-        if (db_.insert_playlist_item(item)) inserted++;
+        spot_items.push_back(std::move(item));
     }
-    if (inserted == 0) {
+    if (spot_items.empty()) {
         out_error = "No active spots with valid media and remaining plays";
         return 0;
     }
+    pl.insert(pl.begin() + static_cast<std::ptrdiff_t>(insert_idx), spot_items.begin(), spot_items.end());
+    for (size_t i = 0; i < pl.size(); ++i) {
+        pl[i].position = static_cast<int>(i) + 1;
+    }
+    if (!db_.replace_playlist(active_station_id_, pl)) {
+        out_error = "Failed to update playlist with commercial block";
+        return 0;
+    }
     emit_event("playlist.updated", "{\"station_id\":\"" + json_escape(active_station_id_) + "\"}");
-    return inserted;
+    return static_cast<int>(spot_items.size());
 }
 
 void BroadcastController::shared_folder_loop() {
     while (running_.load()) {
-        process_shared_folder_commands("shared_control/TwinCast/Control");
-        if (db_.get_config("hth_enabled", "0") == "1") {
-            std::time_t t = std::time(nullptr);
-            std::tm tm_buf{};
+        std::string data_dir = db_.get_config("data_dir", "data");
+        std::string ctrl_root = (std::filesystem::path(data_dir) / "shared_control" / "TwinCast" / "Control").string();
+        process_shared_folder_commands(ctrl_root);
+
+        std::time_t t = std::time(nullptr);
+        std::tm tm_buf{};
 #ifdef _WIN32
-            localtime_s(&tm_buf, &t);
+        localtime_s(&tm_buf, &t);
 #else
-            localtime_r(&t, &tm_buf);
+        localtime_r(&t, &tm_buf);
 #endif
-            if (tm_buf.tm_min == 0 && tm_buf.tm_sec <= 1 && last_hth_hour_ != tm_buf.tm_hour) {
-                last_hth_hour_ = tm_buf.tm_hour;
-                std::string herr;
-                announce_hth_hour(herr);
+        if (db_.get_config("hth_enabled", "0") == "1" &&
+            tm_buf.tm_min == 0 && tm_buf.tm_sec <= 5 && last_hth_hour_ != tm_buf.tm_hour) {
+            last_hth_hour_ = tm_buf.tm_hour;
+            std::string herr;
+            if (!announce_hth_hour(herr)) {
+                db_.add_audit_log(active_station_id_, "HTH", "HTH_ERROR", herr);
+            }
+        }
+        if (last_schedule_minute_ != tm_buf.tm_min) {
+            last_schedule_minute_ = tm_buf.tm_min;
+            char hhmm[8];
+            std::snprintf(hhmm, sizeof(hhmm), "%02d:%02d", tm_buf.tm_hour, tm_buf.tm_min);
+            std::string now_hm(hhmm);
+            for (const auto& blk : db_.get_schedule(active_station_id_)) {
+                if (now_hm >= blk.start_time && now_hm < blk.end_time) {
+                    if (last_schedule_block_id_ != blk.id) {
+                        bool initial_boot = last_schedule_block_id_.empty();
+                        last_schedule_block_id_ = blk.id;
+                        if (!initial_boot) {
+                            set_automation_mode(blk.mode, "Schedule");
+                            db_.add_audit_log(active_station_id_, "Schedule", "BLOCK_START", blk.name + " (" + blk.mode + ")");
+                            if (blk.mode == "AUTO" && db_.get_playlist(active_station_id_).empty() && !blk.clock_id.empty()) {
+                                generate_playlist("by_clock", "", blk.clock_id, 60, true, "Schedule");
+                            }
+                        }
+                    }
+                    break;
+                }
             }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(500));

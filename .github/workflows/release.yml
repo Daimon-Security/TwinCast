@@ -115,7 +115,7 @@ jobs:
           Section: sound
           Priority: optional
           Architecture: amd64
-          Depends: libc6, libstdc++6, libsndfile1, libmpg123-0t64 | libmpg123-0, libfftw3-single3, libsqlite3-0, libssl3t64 | libssl3, libmp3lame0, libpulse0, libopus0, libsrt1.5-openssl
+          Depends: libc6, libstdc++6, libsndfile1, libmpg123-0t64 | libmpg123-0, libfftw3-single3, libsqlite3-0, libssl3t64 | libssl3, libmp3lame0, libpulse0, libopus0, libsrt1.5-openssl, libqt6core6t64 | libqt6core6, libqt6gui6t64 | libqt6gui6, libqt6qml6, libqt6quick6, libqt6websockets6, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, libavformat60 | libavformat61 | libavformat59, libavcodec60 | libavcodec61 | libavcodec59, libswresample4 | libswresample5
           Maintainer: TwinCast <dev@twincast.local>
           Description: TwinCast Radio Suite Pro Broadcast Automation
           EOF

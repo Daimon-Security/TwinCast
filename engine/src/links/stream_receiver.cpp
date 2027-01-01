@@ -147,6 +147,13 @@ bool StreamReceiver::start_tcp_pcm_listener(const std::string& channel_key, uint
             socklen_t clen = sizeof(cli);
             SocketHandle fd = ::accept(sock_fd_, reinterpret_cast<sockaddr*>(&cli), &clen);
             if (fd == kInvalidSocket) break;
+#ifdef _WIN32
+            DWORD tv_ms = 200;
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&tv_ms), sizeof(tv_ms));
+#else
+            timeval tv{0, 200000};
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+#endif
             {
                 std::lock_guard lock(tel_mutex_);
                 telemetry_.connected = true;

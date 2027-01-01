@@ -106,22 +106,16 @@ ApplicationWindow {
                     var nm = srcNameField.text.trim();
                     if (nm.length === 0) nm = "Enlace " + srcProtoBox.currentText;
                     var ep = srcEndpointField.text.trim();
-                    var sid = "src_" + Date.now();
-                    engineClient.sendPost("/api/v1/sources/create", JSON.stringify({
-                        id: sid,
-                        name: nm,
-                        type: srcProtoBox.currentText === "qpsk" ? "satellite" : srcProtoBox.currentText,
-                        channel_key: srcChanBox.currentText,
-                        endpoint: (ep.indexOf("://") >= 0 || srcProtoBox.currentText === "audio_input") ? ep : (srcProtoBox.currentText + "://0.0.0.0:" + ep)
-                    }));
                     var pMatch = ep.match(/:(\d{2,5})(?:\/|$)/);
                     var portNum = /^\d+$/.test(ep) ? parseInt(ep, 10) : (pMatch ? parseInt(pMatch[1], 10) : 5004);
-                    engineClient.sendPost("/api/v1/sources/connect", JSON.stringify({
-                        source_id: sid,
-                        protocol: srcProtoBox.currentText,
-                        endpoint: ep,
-                        port: portNum
-                    }));
+                    engineClient.createAndConnectSource(
+                        nm,
+                        srcProtoBox.currentText === "qpsk" ? "satellite" : srcProtoBox.currentText,
+                        srcChanBox.currentText,
+                        ep,
+                        srcProtoBox.currentText,
+                        portNum
+                    );
                     sourceCreateDialog.close();
                 }
             }
@@ -185,6 +179,12 @@ ApplicationWindow {
         function onSecondaryChanged() {
             if (engineClient.connected && !engineClient.setupCompleted && !win.setupPrompted) {
                 win.setupPrompted = true
+                qSetupName.text = engineClient.stationSetup.station_name || ""
+                qSetupFreq.text = engineClient.stationSetup.frequency || ""
+                qSetupMusic.text = engineClient.stationSetup.music_base_dir || ""
+                qSetupHth.text = engineClient.stationSetup.hth_folder || ""
+                qSetupHthEn.checked = engineClient.stationSetup.hth_enabled === true
+                qSetupNp.text = engineClient.stationSetup.nowplaying_path || "data/nowplaying.txt"
                 setupDialog.open()
             }
         }

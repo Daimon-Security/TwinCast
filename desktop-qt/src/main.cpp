@@ -6,6 +6,7 @@
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QStandardPaths>
 #include <QTcpSocket>
 #include <QThread>
 #include "EngineClient.h"
@@ -15,6 +16,19 @@ bool isEngineListening(const QString& host, quint16 port) {
     QTcpSocket sock;
     sock.connectToHost(host, port);
     return sock.waitForConnected(250);
+}
+
+QString resolveUiDir(const QString& appDir) {
+    const QStringList candidates = {
+        QDir(appDir).filePath("ui"),
+        QDir(appDir).absoluteFilePath("../Resources/ui"),
+        QDir(appDir).absoluteFilePath("../share/twincast/ui"),
+        QStringLiteral("/usr/share/twincast/ui")
+    };
+    for (const QString& c : candidates) {
+        if (QFileInfo::exists(c)) return QDir(c).canonicalPath();
+    }
+    return QDir(appDir).filePath("ui");
 }
 
 void ensureEngineRunning() {
@@ -33,17 +47,19 @@ void ensureEngineRunning() {
         return;
     }
 
-    QString workDir = appDir;
-#ifdef __APPLE__
-    const QString resDir = QDir(appDir).absoluteFilePath("../Resources");
-    if (QFileInfo::exists(QDir(resDir).filePath("ui"))) {
-        workDir = resDir;
+    QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dataDir.isEmpty()) {
+        dataDir = QDir::homePath() + "/.local/share/TwinCast";
     }
-#endif
+    QDir().mkpath(dataDir);
 
-    QProcess::startDetached(enginePath, QStringList() << "--port" << "8080", workDir);
+    const QString uiDir = resolveUiDir(appDir);
+    const QStringList args = {"--port", "8080", "--data-dir", dataDir, "--ui-dir", uiDir};
+    if (!QProcess::startDetached(enginePath, args, dataDir)) {
+        return;
+    }
 
-    for (int i = 0; i < 20; ++i) {
+    for (int i = 0; i < 25; ++i) {
         if (isEngineListening("127.0.0.1", 8080)) {
             break;
         }
@@ -56,7 +72,7 @@ int main(int argc, char* argv[]) {
     QGuiApplication app(argc, argv);
     app.setOrganizationName("TwinCast");
     app.setApplicationName("TwinCast Radio Suite Pro");
-    app.setApplicationVersion("4.3.1");
+    app.setApplicationVersion("4.3.2");
     app.setWindowIcon(QIcon(":/icons/twincast-256.png"));
 
     ensureEngineRunning();

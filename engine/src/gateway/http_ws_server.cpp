@@ -13,6 +13,14 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <ws2tcpip.h>
+#elif defined(__APPLE__)
+#include <arpa/inet.h>
+#include <mach/mach.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/statvfs.h>
+#include <sys/sysctl.h>
+#include <unistd.h>
 #else
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -455,6 +463,38 @@ SystemMetrics HttpWsServer::read_system_metrics() {
     auto si = std::filesystem::space(".", ec);
     if (!ec && si.capacity > 0) {
         m.disk_percent = 100.0 * static_cast<double>(si.capacity - si.available) / static_cast<double>(si.capacity);
+    }
+#elif defined(__APPLE__)
+    host_cpu_load_info_data_t cpuinfo{};
+    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, reinterpret_cast<host_info_t>(&cpuinfo), &count) == KERN_SUCCESS) {
+        uint64_t total = static_cast<uint64_t>(cpuinfo.cpu_ticks[CPU_STATE_USER]) +
+                         cpuinfo.cpu_ticks[CPU_STATE_SYSTEM] +
+                         cpuinfo.cpu_ticks[CPU_STATE_IDLE] +
+                         cpuinfo.cpu_ticks[CPU_STATE_NICE];
+        uint64_t idle_all = static_cast<uint64_t>(cpuinfo.cpu_ticks[CPU_STATE_IDLE]);
+        if (prev_cpu_total_ > 0 && total > prev_cpu_total_) {
+            uint64_t dt = total - prev_cpu_total_;
+            uint64_t di = idle_all - prev_cpu_idle_;
+            m.cpu_percent = 100.0 * static_cast<double>(dt - di) / static_cast<double>(dt);
+        }
+        prev_cpu_total_ = total;
+        prev_cpu_idle_ = idle_all;
+    }
+    int64_t mem_total = 0;
+    size_t len = sizeof(mem_total);
+    sysctlbyname("hw.memsize", &mem_total, &len, nullptr, 0);
+    vm_statistics64_data_t vmstat{};
+    mach_msg_type_number_t vcount = HOST_VM_INFO64_COUNT;
+    if (mem_total > 0 && host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&vmstat), &vcount) == KERN_SUCCESS) {
+        uint64_t page_size = 4096;
+        uint64_t used = (static_cast<uint64_t>(vmstat.active_count) + vmstat.wire_count) * page_size;
+        m.ram_percent = std::min(100.0, 100.0 * static_cast<double>(used) / static_cast<double>(mem_total));
+    }
+    struct statvfs vfs{};
+    if (statvfs(".", &vfs) == 0 && vfs.f_blocks > 0) {
+        uint64_t used = vfs.f_blocks - vfs.f_bfree;
+        m.disk_percent = 100.0 * static_cast<double>(used) / static_cast<double>(vfs.f_blocks);
     }
 #else
     // CPU from /proc/stat
@@ -1088,7 +1128,7 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
     }
     if (method == "POST" && path == "/api/v1/media/scan") {
         std::string dir = json_str_field(body, "dir");
-        if (dir.empty()) dir = "data/media";
+        if (dir.empty()) dir = (std::filesystem::path(db_.get_config("data_dir", "data")) / "media").string();
         int count = db_.scan_media_directory(st_id, dir);
         return "{\"ok\":true,\"imported\":" + std::to_string(count) + "}";
     }
@@ -1105,11 +1145,12 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
             status_code = 400;
             return "{\"ok\":false,\"error\":\"Invalid filename\"}";
         }
+        std::filesystem::path media_dir = std::filesystem::path(db_.get_config("data_dir", "data")) / "media";
         std::error_code ec;
-        std::filesystem::create_directories("data/media", ec);
-        std::filesystem::path dest = std::filesystem::path("data/media") / safe_name;
+        std::filesystem::create_directories(media_dir, ec);
+        std::filesystem::path dest = media_dir / safe_name;
         if (std::filesystem::exists(dest, ec)) {
-            dest = std::filesystem::path("data/media") /
+            dest = media_dir /
                    (dest.stem().string() + "_" + std::to_string(now_epoch_ms()) + dest.extension().string());
         }
 
@@ -1295,6 +1336,7 @@ std::string HttpWsServer::route_api(const std::string& method, const std::string
         return os.str();
     }
     if (method == "GET" && path == "/api/v1/auth/tokens") {
+        if (actor_role != "admin") { status_code = 403; return "{\"ok\":false,\"error\":\"Admin required\"}"; }
         auto toks = db_.list_api_tokens();
         std::ostringstream os;
         os << "[";

@@ -14,7 +14,11 @@ bool DatabaseService::open(const std::string& db_path, std::string& out_error) {
     std::lock_guard lock(mutex_);
     if (db_) return true;
 
-    std::filesystem::create_directories(std::filesystem::path(db_path).parent_path());
+    std::error_code ec;
+    auto parent = std::filesystem::path(db_path).parent_path();
+    if (!parent.empty()) {
+        std::filesystem::create_directories(parent, ec);
+    }
     if (sqlite3_open(db_path.c_str(), &db_) != SQLITE_OK) {
         out_error = db_ ? sqlite3_errmsg(db_) : "sqlite3_open failed";
         if (db_) {

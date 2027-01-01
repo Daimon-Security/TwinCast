@@ -59,6 +59,7 @@ public:
 
     Q_INVOKABLE void connectToEngine(const QString& baseUrl = "http://127.0.0.1:8080");
     Q_INVOKABLE void sendPost(const QString& path, const QByteArray& jsonBody = "{}");
+    Q_INVOKABLE void createAndConnectSource(const QString& name, const QString& type, const QString& channelKey, const QString& endpoint, const QString& protocol, int port);
     Q_INVOKABLE void pflMedia(const QString& mediaId);
     Q_INVOKABLE void refreshAll();
 

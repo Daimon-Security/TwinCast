@@ -121,6 +121,8 @@ private:
     std::atomic<bool> running_{false};
     std::thread shared_folder_thread_;
     int last_hth_hour_ = -1;
+    int last_schedule_minute_ = -1;
+    std::string last_schedule_block_id_;
 };
 
 } // namespace twincast::automation

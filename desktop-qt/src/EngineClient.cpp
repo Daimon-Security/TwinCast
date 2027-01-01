@@ -76,6 +76,8 @@ void EngineClient::onWsTextMessage(const QString& msg) {
         emit stateChanged();
     } else if (ev == "playlist.updated" || ev == "playback.started") {
         fetchJsonArray("/api/v1/playlist", playlist_, &EngineClient::playlistChanged);
+    } else if (ev == "cart.updated") {
+        fetchJsonArray("/api/v1/cart", cart_pads_, &EngineClient::cartChanged);
     } else if (ev == "source.on_air" || ev == "source.cued") {
         fetchJsonArray("/api/v1/sources", sources_, &EngineClient::sourcesChanged);
     }
@@ -122,6 +124,37 @@ void EngineClient::sendPost(const QString& path, const QByteArray& jsonBody) {
             refreshAll();
         }
         reply->deleteLater();
+    });
+}
+
+void EngineClient::createAndConnectSource(const QString& name, const QString& type, const QString& channelKey, const QString& endpoint, const QString& protocol, int port) {
+    QJsonObject createObj;
+    const QString sid = "src_" + QString::number(QDateTime::currentMSecsSinceEpoch());
+    createObj["id"] = sid;
+    createObj["name"] = name;
+    createObj["type"] = type;
+    createObj["channel_key"] = channelKey;
+    createObj["endpoint"] = (endpoint.contains("://") || protocol == "audio_input")
+        ? endpoint
+        : (protocol + "://0.0.0.0:" + endpoint);
+
+    QNetworkRequest reqCreate(QUrl(base_url_ + "/api/v1/sources/create"));
+    reqCreate.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    auto* r1 = nam_.post(reqCreate, QJsonDocument(createObj).toJson(QJsonDocument::Compact));
+    connect(r1, &QNetworkReply::finished, this, [this, r1, sid, endpoint, protocol, port]() {
+        const auto err = r1->error();
+        r1->deleteLater();
+        if (err != QNetworkReply::NoError) {
+            last_error_ = "Error creando fuente";
+            emit errorOccurred();
+            return;
+        }
+        QJsonObject connObj;
+        connObj["source_id"] = sid;
+        connObj["protocol"] = protocol;
+        connObj["endpoint"] = endpoint;
+        connObj["port"] = port;
+        sendPost("/api/v1/sources/connect", QJsonDocument(connObj).toJson(QJsonDocument::Compact));
     });
 }
 

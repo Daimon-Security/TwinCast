@@ -36,7 +36,9 @@ bool RecorderService::start(const std::string& id, const std::string& file_path,
         return false;
     }
 
-    std::filesystem::create_directories(std::filesystem::path(file_path).parent_path());
+    std::error_code ec;
+    auto parent = std::filesystem::path(file_path).parent_path();
+    if (!parent.empty()) std::filesystem::create_directories(parent, ec);
 
     if (format == "mp3") {
         lame_ = lame_init();
