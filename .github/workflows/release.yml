@@ -145,16 +145,9 @@ jobs:
             TwinCast-Linux-x64.zip
 
   build-macos:
-    name: macOS (ARM64 / x64 DMG + Portable ZIP)
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            arch: ARM64
-          - os: macos-15-intel
-            arch: x64
-    runs-on: ${{ matrix.os }}
+    name: macOS (ARM64 DMG + Portable ZIP)
+    runs-on: macos-15
+    timeout-minutes: 30
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
@@ -166,7 +159,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/Homebrew
-          key: brew-${{ matrix.os }}-v1
+          key: brew-macos-15-v1
 
       - name: Install dependencies
         run: brew install cmake ninja pkg-config libsndfile mpg123 fftw sqlite openssl opus lame srt ffmpeg
@@ -187,19 +180,19 @@ jobs:
           cp -r ui plugins config build/desktop-qt/twincast-desktop.app/Contents/Resources/
           macdeployqt build/desktop-qt/twincast-desktop.app -qmldir=desktop-qt/qml -executable=build/desktop-qt/twincast-desktop.app/Contents/MacOS/twincast-engine
           codesign --force --deep --sign - build/desktop-qt/twincast-desktop.app
-          ditto -c -k --sequesterRsrc --keepParent build/desktop-qt/twincast-desktop.app TwinCast-macOS-${{ matrix.arch }}.zip
+          ditto -c -k --sequesterRsrc --keepParent build/desktop-qt/twincast-desktop.app TwinCast-macOS-ARM64.zip
           mkdir -p dmg_stage
           cp -R build/desktop-qt/twincast-desktop.app dmg_stage/
           ln -s /Applications dmg_stage/Applications
-          hdiutil create -volname "TwinCast Radio Suite Pro" -srcfolder dmg_stage -ov -format UDZO TwinCast-macOS-${{ matrix.arch }}.dmg
-          shasum -a 256 TwinCast-macOS-${{ matrix.arch }}.dmg TwinCast-macOS-${{ matrix.arch }}.zip
+          hdiutil create -volname "TwinCast Radio Suite Pro" -srcfolder dmg_stage -ov -format UDZO TwinCast-macOS-ARM64.dmg
+          shasum -a 256 TwinCast-macOS-ARM64.dmg TwinCast-macOS-ARM64.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: release-macos-${{ matrix.arch }}
+          name: release-macos-ARM64
           path: |
-            TwinCast-macOS-${{ matrix.arch }}.dmg
-            TwinCast-macOS-${{ matrix.arch }}.zip
+            TwinCast-macOS-ARM64.dmg
+            TwinCast-macOS-ARM64.zip
 
   publish-release:
     name: Publish GitHub Release & SHA-256 Checksums

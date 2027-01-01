@@ -18,6 +18,7 @@ jobs:
   linux-ci:
     name: Linux x64 (Engine + Qt 6 + 7 Test Suites)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -68,6 +69,7 @@ jobs:
   windows-ci:
     name: Windows x64 (MSVC + Qt 6)
     runs-on: windows-2022
+    timeout-minutes: 25
     env:
       VCPKG_BINARY_SOURCES: clear;x-gha,readwrite
     steps:
@@ -109,12 +111,9 @@ jobs:
         run: cmake --build build --config Release --parallel
 
   macos-ci:
-    name: macOS (Clang + Qt 6 + CoreAudio)
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ macos-15, macos-15-intel ]
-    runs-on: ${{ matrix.os }}
+    name: macOS ARM64 (Clang + Qt 6 + CoreAudio)
+    runs-on: macos-15
+    timeout-minutes: 20
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
@@ -126,7 +125,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/Homebrew
-          key: brew-${{ matrix.os }}-v1
+          key: brew-macos-15-v1
 
       - name: Install Homebrew dependencies
         run: brew install cmake ninja pkg-config ccache libsndfile mpg123 fftw sqlite openssl opus lame srt
@@ -135,9 +134,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/ccache
-          key: ccache-${{ matrix.os }}-${{ github.sha }}
+          key: ccache-macos-15-${{ github.sha }}
           restore-keys: |
-            ccache-${{ matrix.os }}-
+            ccache-macos-15-
 
       - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
