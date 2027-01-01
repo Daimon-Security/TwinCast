@@ -4,266 +4,642 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TwinCast Radio Suite Pro — Automatización Radial Open Source 24/7</title>
+  <meta name="description" content="TwinCast Radio Suite Pro es un software profesional open source de automatización radial en C++23 y Qt 6 / QML: doble deck con crossfade real, bus PFL aislado, rack DSP, 6 reglas de rotación inteligente, cartuchera, grabación MP3/WAV y streaming RTP/Opus/SRT." />
+  <meta name="keywords" content="radio automation, software radio open source, automatizacion radial, C++23, Qt6, QML, crossfade, PFL, DSP broadcast, RTP Opus, SRT, Icecast, TwinCast" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#05070D" />
+  <link rel="canonical" href="https://daimon-security.github.io/TwinCast/" />
+  <link rel="alternate" hreflang="es" href="https://daimon-security.github.io/TwinCast/?lang=es" />
+  <link rel="alternate" hreflang="en" href="https://daimon-security.github.io/TwinCast/?lang=en" />
+  <link rel="alternate" hreflang="x-default" href="https://daimon-security.github.io/TwinCast/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="TwinCast Radio Suite Pro" />
+  <meta property="og:title" content="TwinCast Radio Suite Pro — Broadcast Automation 24/7 (Open Source MIT)" />
+  <meta property="og:description" content="Motor de audio C++23 desacoplado, consola Qt 6 / QML y Web remota. Crossfade real, bus PFL independiente, DSP 10 bandas, rotación inteligente, cartuchera y RTP/Opus/SRT." />
+  <meta property="og:url" content="https://daimon-security.github.io/TwinCast/" />
+  <meta property="og:image" content="https://daimon-security.github.io/TwinCast/twincast.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="TwinCast Radio Suite Pro — Open Source Broadcast Automation" />
+  <meta name="twitter:description" content="C++23 real-time audio engine + Qt 6/QML desktop console. Real 2-deck crossfade, isolated PFL bus, DSP rack, smart rotation & RTP/Opus/SRT streaming." />
+
   <link rel="icon" type="image/svg+xml" href="twincast.svg" />
   <link rel="stylesheet" href="styles.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "TwinCast Radio Suite Pro",
+    "softwareVersion": "4.2.0",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Windows, Linux, macOS",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://daimon-security.github.io/TwinCast/",
+    "downloadUrl": "https://github.com/Daimon-Security/TwinCast/releases/tag/v4.2.0",
+    "codeRepository": "https://github.com/Daimon-Security/TwinCast",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "description": "Open-source C++23 & Qt 6 broadcast radio automation suite with real 2-deck crossfade, isolated PFL cue bus, 10-band DSP rack, 6-rule smart music rotation, commercial traffic, MP3/WAV recording, and SRT/RTP/Opus streaming."
+  }
+  </script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content" data-i18n="skip">Saltar al contenido principal</a>
+
   <header class="nav">
     <div class="container nav-inner">
-      <div class="brand">
+      <a class="brand" href="#">
         <img src="twincast.svg" alt="TwinCast Logo" width="32" height="32" />
         <span>TwinCast Radio Suite Pro</span>
+      </a>
+      <div class="nav-right">
+        <nav class="nav-links" aria-label="Navegación principal">
+          <a href="#features" data-i18n="navFeatures">Funciones</a>
+          <a href="#modules" data-i18n="navModules">Arquitectura</a>
+          <a href="#downloads" data-i18n="navDownloads">Descargas</a>
+          <a href="#donate" class="nav-cta" data-i18n="navDonate">Apoyar</a>
+          <a href="https://github.com/Daimon-Security/TwinCast" target="_blank" rel="noopener">GitHub</a>
+        </nav>
+        <div class="lang-switch" role="group" aria-label="Language selector">
+          <button type="button" class="lang-btn active" id="btnEs" onclick="setLang('es')">ES</button>
+          <button type="button" class="lang-btn" id="btnEn" onclick="setLang('en')">EN</button>
+        </div>
       </div>
-      <nav class="nav-links" aria-label="Navegación principal">
-        <a href="#benefits">Beneficios</a>
-        <a href="#modules">Arquitectura</a>
-        <a href="#downloads">Descargas</a>
-        <a href="#donate" class="nav-cta">Apoyar Proyecto</a>
-        <a href="https://github.com/Daimon-Security/TwinCast" target="_blank" rel="noopener">GitHub</a>
-      </nav>
     </div>
   </header>
 
-  <section class="hero">
-    <div class="container hero-grid">
-      <div>
-        <div class="live-pill"><span class="pulse-dot"></span> BROADCAST AUTOMATION 24/7 • MIT OPEN SOURCE</div>
-        <h1>La Consola Radial que <span>Nunca Se Detiene</span></h1>
-        <p class="hero-lead">Motor de audio en tiempo real escrito en <strong>C++23</strong>, desacoplado de la consola nativa <strong>Qt 6 / QML</strong> y control remoto Web. Cero licencias, cero cortes al aire.</p>
-        <div class="badges">
-          <span class="badge green">Licencia MIT</span>
-          <span class="badge purple">C++23 + Qt 6 / QML</span>
-          <span class="badge">Crossfade Real 2-Decks</span>
-          <span class="badge">Bus PFL Independiente</span>
-          <span class="badge">RTP • Opus • SRT • RTMP • QPSK</span>
-        </div>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/Daimon-Security/TwinCast/releases" target="_blank" rel="noopener">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Descargar Instaladores
-          </a>
-          <a class="btn" href="https://github.com/Daimon-Security/TwinCast" target="_blank" rel="noopener">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            Código Fuente
-          </a>
-        </div>
-      </div>
-
-      <div class="console-widget" aria-label="Simulador interactivo de telemetría AIR">
-        <div class="cw-top">
-          <span class="cw-onair" id="demoState">EN AIRE • 44.1 kHz</span>
-          <span class="cw-stats" id="demoDb">Peak: -3.2 dB • RMS: -14.0 dB</span>
-        </div>
-        <canvas id="heroSpectrum" width="460" height="92"></canvas>
-        <div class="cw-controls">
-          <button class="cw-btn active" onclick="setDemoMode('normal', this)">Emisión AUTO</button>
-          <button class="cw-btn" onclick="setDemoMode('segue', this)">Crossfade SEGUE</button>
-          <button class="cw-btn" onclick="setDemoMode('cart', this)">Disparo Cartuchera</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="benefits">
-    <div class="container">
-      <h2>¿Por qué migrar tu emisora a TwinCast?</h2>
-      <p class="section-sub">Diseñado con estándares de ingeniería broadcast para operar sin supervisión ni costos de licencia.</p>
-      <div class="bento-grid">
-        <div class="bento-card span-2 reveal">
-          <div class="bento-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+  <main id="main-content">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="live-pill"><span class="pulse-dot"></span> <span data-i18n="heroPill">BROADCAST AUTOMATION 24/7 • LICENCIA MIT</span></div>
+          <h1 data-i18n-html="heroTitle">La Consola Radial que <span>Nunca Se Detiene</span></h1>
+          <p class="hero-lead" data-i18n-html="heroLead">Motor de audio en tiempo real escrito en <strong>C++23</strong>, desacoplado de la consola nativa <strong>Qt 6 / QML</strong> y control remoto Web. Cero licencias por estación, cero cortes al aire.</p>
+          <div class="badges">
+            <span class="badge green" data-i18n="badgeMit">MIT Open Source</span>
+            <span class="badge purple">C++23 + Qt 6 / QML</span>
+            <span class="badge cyan" data-i18n="badgeCrossfade">Crossfade Real 2-Decks</span>
+            <span class="badge" data-i18n="badgePfl">Bus PFL Independiente</span>
+            <span class="badge">RTP • Opus • SRT • RTMP • QPSK</span>
           </div>
-          <h3>Continuidad Real 24/7 Desacoplada</h3>
-          <p>El servicio <code>twincast-engine</code> ejecuta la decodificación, mezcla, automatización y grabación de forma autónoma. Si la interfaz gráfica se cierra o se pierde la red remota, la transmisión al aire continúa intacta y con recuperación automática en SQLite WAL.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#downloads">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-i18n="ctaDownload">Descargar v4.2.0</span>
+            </a>
+            <a class="btn" href="https://github.com/Daimon-Security/TwinCast" target="_blank" rel="noopener">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              <span data-i18n="ctaSource">Código Fuente</span>
+            </a>
+          </div>
         </div>
 
-        <div class="bento-card reveal">
-          <div class="bento-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h3l3-7 4 14 3-7h7"/></svg>
+        <div class="console-widget" aria-label="Simulador interactivo de telemetría AIR y PFL">
+          <div class="cw-top">
+            <span class="cw-onair" id="demoState">ON AIR • AUTO</span>
+            <span class="cw-stats" id="demoDb">Peak: -3.2 dB • RMS: -14.0 dB</span>
           </div>
-          <h3>Crossfade Real &amp; Bus PFL Aislado</h3>
-          <p>Transiciones <code>SEGUE</code> superponiendo dos decks con rampas suaves y bus de preescucha <code>CUE / PFL</code> independiente que jamás contamina la salida al aire.</p>
-        </div>
-
-        <div class="bento-card reveal">
-          <div class="bento-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <div class="cw-decks">
+            <div class="cw-deck">
+              <div class="cw-deck-lbl">DECK A (AIR)</div>
+              <div class="cw-deck-track" id="deckATrack">Midnight FM — Synthwave Cut</div>
+            </div>
+            <div class="cw-deck">
+              <div class="cw-deck-lbl" id="deckBLbl">DECK B (NEXT / PFL)</div>
+              <div class="cw-deck-track" id="deckBTrack">Station ID — Studio Master</div>
+            </div>
           </div>
-          <h3>Auto-Failover Ante Silencio</h3>
-          <p>Monitor continuo en dBFS que detecta silencio prolongado y conmuta automáticamente hacia tu enlace de respaldo registrando auditoría.</p>
-        </div>
-
-        <div class="bento-card reveal">
-          <div class="bento-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <canvas id="heroSpectrum" width="460" height="96"></canvas>
+          <div class="cw-controls">
+            <button type="button" class="cw-btn active" onclick="setDemoMode('normal', this)" data-i18n="demoAuto">Emisión AUTO</button>
+            <button type="button" class="cw-btn" onclick="setDemoMode('segue', this)" data-i18n="demoSegue">Crossfade SEGUE</button>
+            <button type="button" class="cw-btn" onclick="setDemoMode('cart', this)" data-i18n="demoCart">Cartuchera 8-Voces</button>
+            <button type="button" class="cw-btn" onclick="setDemoMode('pfl', this)" data-i18n="demoPfl">Preescucha PFL</button>
           </div>
-          <h3>Rotación Inteligente (6 Reglas)</h3>
-          <p>Rotación por categoría, ventana anti-repetición, separación de artista, ID automático, nuevos lanzamientos y normalización <em>loudness</em>.</p>
-        </div>
-
-        <div class="bento-card reveal">
-          <div class="bento-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          </div>
-          <h3>100% Open Source &amp; RBAC Seguro</h3>
-          <p>Sin licencias por estación ni límites artificiales. Control remoto REST + WebSocket con tokens SHA-256 y roles <code>admin</code>, <code>operator</code> y <code>auditor</code>.</p>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="modules">
-    <div class="container">
-      <h2>Arquitectura Modular</h2>
-      <p class="section-sub">Cada pantalla está conectada de extremo a extremo al motor C++23 y SQLite WAL.</p>
-      <div class="tabs-bar">
-        <button class="tab-btn active" onclick="openTab('tabEngine', this)">Motor de Audio</button>
-        <button class="tab-btn" onclick="openTab('tabProtocols', this)">Protocolos &amp; Enlaces</button>
-        <button class="tab-btn" onclick="openTab('tabApi', this)">API REST &amp; WebSocket</button>
-        <button class="tab-btn" onclick="openTab('tabBuild', this)">Compilación CMake</button>
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="featKicker">Capacidades Broadcast Reales</span>
+          <h2 data-i18n="featTitle">Todo lo que necesita una emisora profesional</h2>
+          <p class="section-sub" data-i18n="featSub">Cada módulo opera sobre audio real en tiempo real (44.1 kHz flotante) con persistencia SQLite WAL y cero funciones simuladas.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            </div>
+            <h3 data-i18n="f1Title">Motor C++23 Desacoplado 24/7</h3>
+            <p data-i18n-html="f1Desc"><code>twincast-engine</code> ejecuta decodificación, mezcla, programación horaria y grabación de forma autónoma. Si cierras la app Qt o pierdes la red Web, el audio al aire continúa intacto.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h3l3-7 4 14 3-7h7"/></svg>
+            </div>
+            <h3 data-i18n="f2Title">Crossfade Real 2-Decks &amp; Bus PFL</h3>
+            <p data-i18n-html="f2Desc">Transiciones <code>SEGUE</code> mezclando ambos decks simultáneamente con rampas suaves, más un bus de preescucha <code>PFL / CUE</code> aislado que nunca se filtra a la señal ON AIR.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="8" y1="16" x2="8" y2="10"/><line x1="12" y1="16" x2="12" y2="7"/><line x1="16" y1="16" x2="16" y2="12"/></svg>
+            </div>
+            <h3 data-i18n="f3Title">Rack DSP &amp; Normalización Loudness</h3>
+            <p data-i18n="f3Desc">Analizador FFTW3 de 24 bandas en tiempo real, ecualizador paramétrico de 10 bandas, compresor multibanda, limitador brickwall anti-clipping y ganancia loudness por pista.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <h3 data-i18n="f4Title">Rotación Inteligente (6 Reglas)</h3>
+            <p data-i18n="f4Desc">Motor PlaylistMaker + Clock horario con separación de artista, ventana anti-repetición, pesos por categoría, inserción automática de IDs, prioridad de estrenos y target loudness.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </div>
+            <h3 data-i18n="f5Title">Cartuchera, Grabación &amp; Pauta Comercial</h3>
+            <p data-i18n="f5Desc">Cartuchera polifónica de 8 voces simultáneas, grabador en vivo del bus AIR en WAV y MP3 (LAME), bloques de pauta comercial por hora y control de micrófono/ducking.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3 data-i18n="f6Title">Enlaces IP, Auto-Failover &amp; RBAC</h3>
+            <p data-i18n-html="f6Desc">Recepción en vivo por <code>RTP + Opus</code>, <code>TCP PCM</code>, <code>SRT</code>, <code>RTMP</code> y <code>QPSK UDP</code>, conmutación automática ante silencio y API REST/WebSocket con tokens SHA-256.</p>
+          </article>
+        </div>
       </div>
-      <div id="tabEngine" class="tab-panel active">
-        <h3>AudioEngine + DSP + Grabación WAV/MP3</h3>
-        <p style="color:var(--text-sec)">Decodificación WAV/MP3/FLAC/OGG, ring buffers lock-free SPSC, mezclador de 10 canales, cartuchera polifónica de 8 voces y grabación directa del bus AIR.</p>
-        <pre><code>Backends nativos: WASAPI (Windows) • CoreAudio (macOS) • PulseAudio (Linux) • RealtimePCM (Headless)</code></pre>
-      </div>
-      <div id="tabProtocols" class="tab-panel">
-        <h3>Ingesta IP y Satélite</h3>
-        <p style="color:var(--text-sec)">Conmutación controlada <code>CUE</code>, <code>SWAP TO AIR</code>, <code>TO AIR</code> y <code>STANDBY</code> con recepción real de audio en red.</p>
-        <pre><code>Protocolos: RTP + Opus (libopus) • TCP PCM • PulseAudio Capture • SRT (libsrt) • RTMP (FFmpeg) • QPSK UDP</code></pre>
-      </div>
-      <div id="tabApi" class="tab-panel">
-        <h3>Command Gateway &amp; Telemetría en Tiempo Real</h3>
-        <p style="color:var(--text-sec)">Integración total para clientes Qt 6, consola Web y automatización por carpetas compartidas SMB.</p>
-        <pre><code>GET  /api/v1/status | /playlist | /sources | /commercials | /recordings
+    </section>
+
+    <section id="modules">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="modKicker">Ingeniería y Especificaciones</span>
+          <h2 data-i18n="modTitle">Arquitectura Modular</h2>
+          <p class="section-sub" data-i18n="modSub">Explora cómo se conectan el motor de audio, la automatización, los enlaces de red y la API remota.</p>
+        </div>
+
+        <div class="tabs-bar" role="tablist">
+          <button type="button" class="tab-btn active" onclick="openTab('tabAudio', this)" data-i18n="tabAudioBtn">Motor Audio &amp; DSP</button>
+          <button type="button" class="tab-btn" onclick="openTab('tabAuto', this)" data-i18n="tabAutoBtn">Rotación &amp; Pauta</button>
+          <button type="button" class="tab-btn" onclick="openTab('tabLinks', this)" data-i18n="tabLinksBtn">Protocolos &amp; Failover</button>
+          <button type="button" class="tab-btn" onclick="openTab('tabApi', this)" data-i18n="tabApiBtn">API REST &amp; WebSocket</button>
+          <button type="button" class="tab-btn" onclick="openTab('tabBuild', this)" data-i18n="tabBuildBtn">Compilación CMake</button>
+        </div>
+
+        <div id="tabAudio" class="tab-panel active">
+          <h3 data-i18n="tabAudioTitle">AudioEngine + Ring Buffers Lock-Free + Rack DSP</h3>
+          <p data-i18n="tabAudioDesc">Decodificación multi-formato (WAV, MP3, FLAC, OGG) con libsndfile y libmpg123, mezclador de 10 canales y salida nativa de baja latencia.</p>
+          <ul class="spec-list">
+            <li><strong>Backends Nativos</strong> WASAPI (Win) • CoreAudio (macOS) • PulseAudio (Linux)</li>
+            <li><strong>Buses Independientes</strong> ON AIR (Master) + PFL/CUE (Preescucha aislada)</li>
+            <li><strong>DSP &amp; Medición</strong> EQ 10 bandas • Compresor 3 bandas • Limiter • FFTW3</li>
+            <li><strong>Grabación Directa</strong> Captura del bus AIR en WAV PCM o MP3 (libmp3lame)</li>
+          </ul>
+        </div>
+
+        <div id="tabAuto" class="tab-panel">
+          <h3 data-i18n="tabAutoTitle">Automatización Horaria, Clocks y 6 Reglas de Rotación</h3>
+          <p data-i18n="tabAutoDesc">Generación automática de parrillas musicales en SQLite WAL con verificación de historial, bloques comerciales y reproducción continua 24/7.</p>
+          <ul class="spec-list">
+            <li><strong data-i18n="r1t">1. Separación de Artista</strong> <span data-i18n="r1d">Evita repetir el mismo intérprete dentro de la ventana configurada</span></li>
+            <li><strong data-i18n="r2t">2. Anti-Repetición de Pista</strong> <span data-i18n="r2d">Bloquea pistas reproducidas recientemente en la cola</span></li>
+            <li><strong data-i18n="r3t">3. Balance de Categorías</strong> <span data-i18n="r3d">Rotación ponderada entre Power, Recurrent, Gold y Sweepers</span></li>
+            <li><strong data-i18n="r4t">4. IDs, Estrenos &amp; Loudness</strong> <span data-i18n="r4d">Inyección automática de IDs horarios y nivelación de volumen</span></li>
+          </ul>
+        </div>
+
+        <div id="tabLinks" class="tab-panel">
+          <h3 data-i18n="tabLinksTitle">Ingesta IP, Enlaces Estudio-Planta y Auto-Failover</h3>
+          <p data-i18n="tabLinksDesc">Conecta estudios remotos, enlaces STL o señales de respaldo con transición CUE, SWAP TO AIR, TO AIR y STANDBY.</p>
+          <pre><code>RTP + Opus (libopus 48kHz->44.1kHz) • TCP PCM • PulseAudio Capture • SRT (libsrt) • RTMP (FFmpeg) • QPSK UDP</code></pre>
+        </div>
+
+        <div id="tabApi" class="tab-panel">
+          <h3 data-i18n="tabApiTitle">Command Gateway REST + Telemetría WebSocket en Vivo</h3>
+          <p data-i18n="tabApiDesc">Controla la consola desde Qt 6 / QML, el navegador Web o scripts externos con autenticación Bearer SHA-256 y roles admin/operator/auditor.</p>
+          <pre><code>GET  /api/v1/status | /playlist | /sources | /commercials | /recordings | /rotation/rules
 POST /api/v1/playback/{play,pause,stop,next,fade,segue,stop-after-current}
-WS   /ws -> engine.telemetry (Peak/RMS, FFT 24 bandas, CPU/RAM/Disco)</code></pre>
-      </div>
-      <div id="tabBuild" class="tab-panel">
-        <h3>Compilación Multiplataforma</h3>
-        <p style="color:var(--text-sec)">Compila el motor, la consola nativa Qt 6 / QML y las 8 suites de pruebas automatizadas.</p>
-        <pre><code>cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
+WS   /ws -> engine.telemetry (Peak/RMS AIR &amp; PFL, FFT 24 bandas, CPU/RAM/Disco)</code></pre>
+        </div>
+
+        <div id="tabBuild" class="tab-panel">
+          <h3 data-i18n="tabBuildTitle">Compilación Multiplataforma con CMake + CTest</h3>
+          <p data-i18n="tabBuildDesc">Compila el motor C++23, la consola de escritorio Qt 6 / QML y las 7 suites de pruebas de integración y resistencia.</p>
+          <pre><code>cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_DESKTOP_QT=ON -DBUILD_TESTS=ON
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure</code></pre>
-      </div>
-    </div>
-  </section>
-
-  <section id="downloads">
-    <div class="container">
-      <h2>Instaladores y Paquetes Multiplataforma</h2>
-      <p class="section-sub">Generados automáticamente en GitHub Actions para producción en estudio.</p>
-      <div class="bento-grid">
-        <div class="bento-card reveal">
-          <h3>Windows 10 / 11 (x64)</h3>
-          <p><code>TwinCast-Setup.exe</code> (NSIS con accesos directos) y <code>TwinCast-Windows-x64.zip</code> portable con WASAPI y Qt 6.</p>
-        </div>
-        <div class="bento-card reveal">
-          <h3>Linux (x64)</h3>
-          <p><code>TwinCast.deb</code>, <code>TwinCast.AppImage</code> y <code>TwinCast-Linux-x64.zip</code> portable con PulseAudio.</p>
-        </div>
-        <div class="bento-card reveal">
-          <h3>macOS (ARM64 &amp; x64)</h3>
-          <p><code>TwinCast-macOS-ARM64.dmg</code>, <code>TwinCast-macOS-x64.dmg</code> y ZIPs portables con CoreAudio nativo.</p>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="donate">
-    <div class="container">
-      <div class="donate-hub reveal">
-        <h2>Impulsa TwinCast Radio Suite Pro</h2>
-        <p class="section-sub" style="margin-bottom:22px;">Proyecto 100% libre y gratuito bajo licencia MIT. Tu donativo financia pruebas en hardware broadcast, drivers ASIO/QPSK y mantenimiento continuo.</p>
-
-        <div class="tier-grid" role="group" aria-label="Seleccionar monto de donativo">
-          <button class="tier-btn" onclick="setTier(5, 'Impulsa correcciones rápidas', this)">
-            <strong>$5 USD</strong>
-            <span>Café de estudio</span>
-          </button>
-          <button class="tier-btn active" onclick="setTier(15, 'Mantiene servidores y CI/CD', this)">
-            <strong>$15 USD</strong>
-            <span>Soporte técnico</span>
-          </button>
-          <button class="tier-btn" onclick="setTier(50, 'Financia nuevos drivers y protocolos', this)">
-            <strong>$50 USD</strong>
-            <span>Impulso broadcast</span>
-          </button>
-          <button class="tier-btn" onclick="setTier(0, 'Aporta el monto que prefieras', this)">
-            <strong>Libre</strong>
-            <span>Patrocinador</span>
-          </button>
+    <section id="downloads">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker" data-i18n="dlKicker">Release Oficial v4.2.0</span>
+          <h2 data-i18n="dlTitle">Descargas Multiplataforma</h2>
+          <p class="section-sub" data-i18n="dlSub">Instaladores y paquetes portables compilados en GitHub Actions con verificación SHA-256.</p>
         </div>
 
-        <div class="donate-cards">
-          <div class="wallet-card">
-            <div class="wallet-head">
-              <div class="wallet-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                PayPal
-              </div>
-              <span class="wallet-tag" id="tierNote">Mantiene servidores y CI/CD</span>
+        <div class="dl-grid">
+          <div class="dl-card">
+            <div>
+              <h3>Windows 10 / 11 (x64)</h3>
+              <p data-i18n="dlWinDesc">Incluye motor C++23, consola Qt 6, audio WASAPI y todas las dependencias.</p>
             </div>
-            <div class="wallet-addr" id="ppDisplay">https://paypal.me/xtrematelco/15</div>
-            <a id="ppLink" class="btn btn-primary" href="https://paypal.me/xtrematelco/15" target="_blank" rel="noopener">Donar $15 USD vía PayPal</a>
+            <div class="dl-links">
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/TwinCast-Setup.exe">
+                <span>TwinCast-Setup.exe</span><span class="ext">NSIS Installer</span>
+              </a>
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/TwinCast-Windows-x64.zip">
+                <span>TwinCast-Windows-x64.zip</span><span class="ext">Portable</span>
+              </a>
+            </div>
           </div>
 
-          <div class="wallet-card">
-            <div class="wallet-head">
-              <div class="wallet-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2" aria-hidden="true"><polygon points="12 2 5 12 12 16 19 12 12 2"/><polygon points="5 14 12 22 19 14 12 18 5 14"/></svg>
-                Ethereum (ETH / EVM)
-              </div>
-              <span class="wallet-tag">ERC-20 / Base / ARB</span>
+          <div class="dl-card">
+            <div>
+              <h3>Linux (x64)</h3>
+              <p data-i18n="dlLinDesc">AppImage universal con Qt 6 incluido, paquete .deb y archivo portable.</p>
             </div>
-            <div class="wallet-addr" id="ethAddr">0xa6675ae84224b28dbcc7ec1cff65fab497b7a360</div>
-            <button class="copy-btn" onclick="copyWallet('ethAddr', 'Ethereum', this)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              Copiar Dirección ETH
+            <div class="dl-links">
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/TwinCast.AppImage">
+                <span>TwinCast.AppImage</span><span class="ext">AppImage</span>
+              </a>
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/TwinCast.deb">
+                <span>TwinCast.deb</span><span class="ext">Debian / Ubuntu</span>
+              </a>
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/TwinCast-Linux-x64.zip">
+                <span>TwinCast-Linux-x64.zip</span><span class="ext">Portable</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <h3>macOS (Apple Silicon ARM64)</h3>
+              <p data-i18n="dlMacDesc">Paquete .app firmado ad-hoc con CoreAudio nativo, DMG y ZIP portable.</p>
+            </div>
+            <div class="dl-links">
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/TwinCast-macOS-ARM64.dmg">
+                <span>TwinCast-macOS-ARM64.dmg</span><span class="ext">DMG</span>
+              </a>
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/TwinCast-macOS-ARM64.zip">
+                <span>TwinCast-macOS-ARM64.zip</span><span class="ext">Portable</span>
+              </a>
+              <a class="dl-link" href="https://github.com/Daimon-Security/TwinCast/releases/download/v4.2.0/SHA256SUMS.txt">
+                <span>SHA256SUMS.txt</span><span class="ext">Checksums</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="donate">
+      <div class="container">
+        <div class="donate-hub">
+          <div class="donate-header">
+            <div>
+              <span class="section-kicker" data-i18n="donKicker">Patrocinio Directo</span>
+              <h2 data-i18n="donTitle">Impulsa TwinCast Radio Suite Pro</h2>
+              <p class="section-sub" data-i18n="donSub">Software 100% libre y gratuito bajo licencia MIT. Tu aporte financia pruebas en hardware broadcast, nuevos codecs y soporte continuo.</p>
+            </div>
+          </div>
+
+          <div class="tier-grid" role="group" aria-label="Seleccionar monto de donativo">
+            <button type="button" class="tier-btn" onclick="setTier(5, this)">
+              <strong>$5 USD</strong>
+              <span data-i18n="t1Label">Café de estudio</span>
+            </button>
+            <button type="button" class="tier-btn active" onclick="setTier(15, this)">
+              <strong>$15 USD</strong>
+              <span data-i18n="t2Label">Soporte técnico</span>
+            </button>
+            <button type="button" class="tier-btn" onclick="setTier(50, this)">
+              <strong>$50 USD</strong>
+              <span data-i18n="t3Label">Impulso broadcast</span>
+            </button>
+            <button type="button" class="tier-btn" onclick="setTier(0, this)">
+              <strong data-i18n="t4Amt">Libre</strong>
+              <span data-i18n="t4Label">Patrocinador</span>
             </button>
           </div>
 
-          <div class="wallet-card">
-            <div class="wallet-head">
-              <div class="wallet-title">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
-                Solana (SOL)
+          <div class="donate-cards">
+            <div class="wallet-card paypal">
+              <div class="wallet-top">
+                <div class="wallet-id">
+                  <div class="coin-badge paypal" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                  </div>
+                  <div>
+                    <div class="wallet-title">PayPal</div>
+                    <div class="wallet-sub" id="tierNote">Mantiene infraestructura y CI/CD</div>
+                  </div>
+                </div>
+                <span class="wallet-tag">USD / Tarjeta</span>
               </div>
-              <span class="wallet-tag">SOL / USDC-SPL</span>
+              <div class="addr-box">
+                <span class="addr-label" data-i18n="ppLinkLbl">Enlace directo</span>
+                <div class="wallet-addr" id="ppDisplay">https://paypal.me/xtrematelco/15</div>
+              </div>
+              <div class="wallet-actions">
+                <a id="ppLink" class="btn btn-primary" style="flex:1;" href="https://paypal.me/xtrematelco/15" target="_blank" rel="noopener" data-i18n="ppBtn">Donar $15 USD vía PayPal</a>
+              </div>
             </div>
-            <div class="wallet-addr" id="solAddr">BAf6qx9wf9Qsx8rqb2tgfxwLB8SpUPtBN6W9NJstTEeq</div>
-            <button class="copy-btn" onclick="copyWallet('solAddr', 'Solana', this)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              Copiar Dirección SOL
-            </button>
+
+            <div class="wallet-card eth">
+              <div class="wallet-top">
+                <div class="wallet-id">
+                  <div class="coin-badge eth" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 5 12 12 16 19 12 12 2"/><polygon points="5 14 12 22 19 14 12 18 5 14"/></svg>
+                  </div>
+                  <div>
+                    <div class="wallet-title">Ethereum &amp; EVM</div>
+                    <div class="wallet-sub">ETH • USDT • USDC</div>
+                  </div>
+                </div>
+                <span class="wallet-tag">ERC-20 / Base / ARB</span>
+              </div>
+              <div class="addr-box">
+                <span class="addr-label" data-i18n="walletLbl">Dirección verificada</span>
+                <div class="wallet-addr" id="ethAddr">0xa6675ae84224b28dbcc7ec1cff65fab497b7a360</div>
+              </div>
+              <div class="wallet-actions">
+                <button type="button" class="copy-btn" onclick="copyWallet('ethAddr', 'Ethereum', this)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span data-i18n="copyEth">Copiar ETH</span>
+                </button>
+                <a class="explorer-btn" href="https://etherscan.io/address/0xa6675ae84224b28dbcc7ec1cff65fab497b7a360" target="_blank" rel="noopener">Etherscan</a>
+              </div>
+            </div>
+
+            <div class="wallet-card sol">
+              <div class="wallet-top">
+                <div class="wallet-id">
+                  <div class="coin-badge sol" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                  </div>
+                  <div>
+                    <div class="wallet-title">Solana</div>
+                    <div class="wallet-sub">SOL • USDC-SPL</div>
+                  </div>
+                </div>
+                <span class="wallet-tag">Mainnet SPL</span>
+              </div>
+              <div class="addr-box">
+                <span class="addr-label" data-i18n="walletLbl">Dirección verificada</span>
+                <div class="wallet-addr" id="solAddr">BAf6qx9wf9Qsx8rqb2tgfxwLB8SpUPtBN6W9NJstTEeq</div>
+              </div>
+              <div class="wallet-actions">
+                <button type="button" class="copy-btn" onclick="copyWallet('solAddr', 'Solana', this)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span data-i18n="copySol">Copiar SOL</span>
+                </button>
+                <a class="explorer-btn" href="https://solscan.io/account/BAf6qx9wf9Qsx8rqb2tgfxwLB8SpUPtBN6W9NJstTEeq" target="_blank" rel="noopener">Solscan</a>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <footer>
-    <p>TwinCast Radio Suite Pro &copy; 2026 &mdash; Licencia MIT &mdash; <a href="https://github.com/Daimon-Security/TwinCast">github.com/Daimon-Security/TwinCast</a></p>
+    <p data-i18n="footerCopy">TwinCast Radio Suite Pro © 2026 — Software libre bajo licencia MIT</p>
+    <p><a href="https://github.com/Daimon-Security/TwinCast" target="_blank" rel="noopener">github.com/Daimon-Security/TwinCast</a></p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
+    const i18n = {
+      es: {
+        _title: "TwinCast Radio Suite Pro — Automatización Radial Open Source 24/7",
+        skip: "Saltar al contenido principal",
+        navFeatures: "Funciones",
+        navModules: "Arquitectura",
+        navDownloads: "Descargas",
+        navDonate: "Apoyar",
+        heroPill: "BROADCAST AUTOMATION 24/7 • LICENCIA MIT",
+        heroTitle: "La Consola Radial que <span>Nunca Se Detiene</span>",
+        heroLead: "Motor de audio en tiempo real escrito en <strong>C++23</strong>, desacoplado de la consola nativa <strong>Qt 6 / QML</strong> y control remoto Web. Cero licencias por estación, cero cortes al aire.",
+        badgeMit: "MIT Open Source",
+        badgeCrossfade: "Crossfade Real 2-Decks",
+        badgePfl: "Bus PFL Independiente",
+        ctaDownload: "Descargar v4.2.0",
+        ctaSource: "Código Fuente",
+        demoAuto: "Emisión AUTO",
+        demoSegue: "Crossfade SEGUE",
+        demoCart: "Cartuchera 8-Voces",
+        demoPfl: "Preescucha PFL",
+        featKicker: "Capacidades Broadcast Reales",
+        featTitle: "Todo lo que necesita una emisora profesional",
+        featSub: "Cada módulo opera sobre audio real en tiempo real (44.1 kHz flotante) con persistencia SQLite WAL y cero funciones simuladas.",
+        f1Title: "Motor C++23 Desacoplado 24/7",
+        f1Desc: "<code>twincast-engine</code> ejecuta decodificación, mezcla, programación horaria y grabación de forma autónoma. Si cierras la app Qt o pierdes la red Web, el audio al aire continúa intacto.",
+        f2Title: "Crossfade Real 2-Decks & Bus PFL",
+        f2Desc: "Transiciones <code>SEGUE</code> mezclando ambos decks simultáneamente con rampas suaves, más un bus de preescucha <code>PFL / CUE</code> aislado que nunca se filtra a la señal ON AIR.",
+        f3Title: "Rack DSP & Normalización Loudness",
+        f3Desc: "Analizador FFTW3 de 24 bandas en tiempo real, ecualizador paramétrico de 10 bandas, compresor multibanda, limitador brickwall anti-clipping y ganancia loudness por pista.",
+        f4Title: "Rotación Inteligente (6 Reglas)",
+        f4Desc: "Motor PlaylistMaker + Clock horario con separación de artista, ventana anti-repetición, pesos por categoría, inserción automática de IDs, prioridad de estrenos y target loudness.",
+        f5Title: "Cartuchera, Grabación & Pauta Comercial",
+        f5Desc: "Cartuchera polifónica de 8 voces simultáneas, grabador en vivo del bus AIR en WAV y MP3 (LAME), bloques de pauta comercial por hora y control de micrófono/ducking.",
+        f6Title: "Enlaces IP, Auto-Failover & RBAC",
+        f6Desc: "Recepción en vivo por <code>RTP + Opus</code>, <code>TCP PCM</code>, <code>SRT</code>, <code>RTMP</code> y <code>QPSK UDP</code>, conmutación automática ante silencio y API REST/WebSocket con tokens SHA-256.",
+        modKicker: "Ingeniería y Especificaciones",
+        modTitle: "Arquitectura Modular",
+        modSub: "Explora cómo se conectan el motor de audio, la automatización, los enlaces de red y la API remota.",
+        tabAudioBtn: "Motor Audio & DSP",
+        tabAutoBtn: "Rotación & Pauta",
+        tabLinksBtn: "Protocolos & Failover",
+        tabApiBtn: "API REST & WebSocket",
+        tabBuildBtn: "Compilación CMake",
+        tabAudioTitle: "AudioEngine + Ring Buffers Lock-Free + Rack DSP",
+        tabAudioDesc: "Decodificación multi-formato (WAV, MP3, FLAC, OGG) con libsndfile y libmpg123, mezclador de 10 canales y salida nativa de baja latencia.",
+        tabAutoTitle: "Automatización Horaria, Clocks y 6 Reglas de Rotación",
+        tabAutoDesc: "Generación automática de parrillas musicales en SQLite WAL con verificación de historial, bloques comerciales y reproducción continua 24/7.",
+        r1t: "1. Separación de Artista", r1d: "Evita repetir el mismo intérprete dentro de la ventana configurada",
+        r2t: "2. Anti-Repetición de Pista", r2d: "Bloquea pistas reproducidas recientemente en la cola",
+        r3t: "3. Balance de Categorías", r3d: "Rotación ponderada entre Power, Recurrent, Gold y Sweepers",
+        r4t: "4. IDs, Estrenos & Loudness", r4d: "Inyección automática de IDs horarios y nivelación de volumen",
+        tabLinksTitle: "Ingesta IP, Enlaces Estudio-Planta y Auto-Failover",
+        tabLinksDesc: "Conecta estudios remotos, enlaces STL o señales de respaldo con transición CUE, SWAP TO AIR, TO AIR y STANDBY.",
+        tabApiTitle: "Command Gateway REST + Telemetría WebSocket en Vivo",
+        tabApiDesc: "Controla la consola desde Qt 6 / QML, el navegador Web o scripts externos con autenticación Bearer SHA-256 y roles admin/operator/auditor.",
+        tabBuildTitle: "Compilación Multiplataforma con CMake + CTest",
+        tabBuildDesc: "Compila el motor C++23, la consola de escritorio Qt 6 / QML y las 7 suites de pruebas de integración y resistencia.",
+        dlKicker: "Release Oficial v4.2.0",
+        dlTitle: "Descargas Multiplataforma",
+        dlSub: "Instaladores y paquetes portables compilados en GitHub Actions con verificación SHA-256.",
+        dlWinDesc: "Incluye motor C++23, consola Qt 6, audio WASAPI y todas las dependencias.",
+        dlLinDesc: "AppImage universal con Qt 6 incluido, paquete .deb y archivo portable.",
+        dlMacDesc: "Paquete .app firmado ad-hoc con CoreAudio nativo, DMG y ZIP portable.",
+        donKicker: "Patrocinio Directo",
+        donTitle: "Impulsa TwinCast Radio Suite Pro",
+        donSub: "Software 100% libre y gratuito bajo licencia MIT. Tu aporte financia pruebas en hardware broadcast, nuevos codecs y soporte continuo.",
+        t1Label: "Café de estudio", t2Label: "Soporte técnico", t3Label: "Impulso broadcast",
+        t4Amt: "Libre", t4Label: "Patrocinador",
+        ppLinkLbl: "Enlace directo", walletLbl: "Dirección verificada",
+        copyEth: "Copiar ETH", copySol: "Copiar SOL",
+        copiedToast: "Dirección copiada al portapapeles",
+        copiedBtn: "Copiado",
+        footerCopy: "TwinCast Radio Suite Pro © 2026 — Software libre bajo licencia MIT",
+        tierNotes: { 5: "Impulsa correcciones rápidas", 15: "Mantiene infraestructura y CI/CD", 50: "Financia nuevos drivers y codecs", 0: "Aporta el monto que prefieras" }
+      },
+      en: {
+        _title: "TwinCast Radio Suite Pro — Open Source 24/7 Broadcast Automation",
+        skip: "Skip to main content",
+        navFeatures: "Features",
+        navModules: "Architecture",
+        navDownloads: "Downloads",
+        navDonate: "Support",
+        heroPill: "24/7 BROADCAST AUTOMATION • MIT LICENSE",
+        heroTitle: "The Broadcast Console That <span>Never Stops</span>",
+        heroLead: "Real-time audio engine written in <strong>C++23</strong>, decoupled from the native <strong>Qt 6 / QML</strong> desktop console and Web remote. Zero per-seat fees, zero on-air drops.",
+        badgeMit: "MIT Open Source",
+        badgeCrossfade: "Real 2-Deck Crossfade",
+        badgePfl: "Isolated PFL Bus",
+        ctaDownload: "Download v4.2.0",
+        ctaSource: "Source Code",
+        demoAuto: "AUTO Play",
+        demoSegue: "Crossfade SEGUE",
+        demoCart: "8-Voice Cartwall",
+        demoPfl: "PFL Cue Bus",
+        featKicker: "Real Broadcast Capabilities",
+        featTitle: "Everything a professional radio station needs",
+        featSub: "Every module runs on real-time 44.1 kHz floating-point audio backed by SQLite WAL persistence with zero mocked stubs.",
+        f1Title: "Decoupled 24/7 C++23 Engine",
+        f1Desc: "<code>twincast-engine</code> handles decoding, mixing, clock scheduling, and recording autonomously. Even if Qt or Web UI disconnects, ON AIR audio keeps playing uninterrupted.",
+        f2Title: "Real 2-Deck Crossfade & PFL Bus",
+        f2Desc: "True <code>SEGUE</code> transitions overlapping both decks with smooth ramps, plus an isolated <code>PFL / CUE</code> pre-listen bus that never leaks into the ON AIR output.",
+        f3Title: "DSP Rack & Loudness Normalization",
+        f3Desc: "Real-time 24-band FFTW3 spectrum analyzer, 10-band parametric EQ, 3-band compressor, brickwall anti-clipping limiter, and per-track loudness normalization.",
+        f4Title: "Smart Music Rotation (6 Rules)",
+        f4Desc: "PlaylistMaker + hourly Clocks enforcing artist separation, track anti-repeat windows, category weights, automatic station ID injection, new-release boost, and target loudness.",
+        f5Title: "Cartwall, Live Rec & Ad Traffic",
+        f5Desc: "8-voice polyphonic instant jingle wall, live AIR bus recording to WAV & MP3 (LAME), scheduled commercial blocks, and live mic ducking control.",
+        f6Title: "IP Links, Auto-Failover & RBAC",
+        f6Desc: "Live audio ingest via <code>RTP + Opus</code>, <code>TCP PCM</code>, <code>SRT</code>, <code>RTMP</code>, and <code>QPSK UDP</code>, automatic silence failover, and SHA-256 token RBAC REST/WebSocket API.",
+        modKicker: "Engineering & Specs",
+        modTitle: "Modular Architecture",
+        modSub: "Explore how the audio engine, automation scheduler, network links, and remote API connect end-to-end.",
+        tabAudioBtn: "Audio & DSP Engine",
+        tabAutoBtn: "Rotation & Traffic",
+        tabLinksBtn: "Protocols & Failover",
+        tabApiBtn: "REST API & WebSocket",
+        tabBuildBtn: "CMake Build",
+        tabAudioTitle: "AudioEngine + Lock-Free Ring Buffers + DSP Rack",
+        tabAudioDesc: "Multi-format decoding (WAV, MP3, FLAC, OGG) via libsndfile and libmpg123, 10-channel mixer, and low-latency native audio output.",
+        tabAutoTitle: "Hourly Automation, Clocks & 6 Rotation Rules",
+        tabAutoDesc: "Automatic playlist generation backed by SQLite WAL with history verification, commercial blocks, and 24/7 unattended playback.",
+        r1t: "1. Artist Separation", r1d: "Prevents repeating the same artist within the configured window",
+        r2t: "2. Track Anti-Repeat", r2d: "Blocks recently played tracks from re-entering the queue",
+        r3t: "3. Category Balancing", r3d: "Weighted rotation across Power, Recurrent, Gold, and Sweepers",
+        r4t: "4. IDs, New Releases & Loudness", r4d: "Automatic hourly ID injection and loudness level matching",
+        tabLinksTitle: "IP Ingest, Studio-to-Transmitter Links & Auto-Failover",
+        tabLinksDesc: "Connect remote studios, STL links, or backup feeds with CUE, SWAP TO AIR, TO AIR, and STANDBY switching.",
+        tabApiTitle: "REST Command Gateway + Live WebSocket Telemetry",
+        tabApiDesc: "Control the console from Qt 6 / QML, the Web browser, or external scripts with SHA-256 Bearer auth and admin/operator/auditor roles.",
+        tabBuildTitle: "Cross-Platform CMake + CTest Build",
+        tabBuildDesc: "Build the C++23 engine, native Qt 6 / QML desktop console, and all 7 integration and soak test suites.",
+        dlKicker: "Official Release v4.2.0",
+        dlTitle: "Multi-Platform Downloads",
+        dlSub: "Installers and portable bundles built on GitHub Actions with SHA-256 verification.",
+        dlWinDesc: "Includes C++23 engine, Qt 6 console, WASAPI audio, and all runtime dependencies.",
+        dlLinDesc: "Universal AppImage with bundled Qt 6, .deb package, and portable archive.",
+        dlMacDesc: "Ad-hoc signed .app bundle with native CoreAudio, DMG, and portable ZIP.",
+        donKicker: "Direct Sponsorship",
+        donTitle: "Support TwinCast Radio Suite Pro",
+        donSub: "100% free and open-source under the MIT License. Your support funds broadcast hardware testing, new codecs, and ongoing maintenance.",
+        t1Label: "Studio coffee", t2Label: "Tech support", t3Label: "Broadcast boost",
+        t4Amt: "Custom", t4Label: "Sponsor",
+        ppLinkLbl: "Direct link", walletLbl: "Verified address",
+        copyEth: "Copy ETH", copySol: "Copy SOL",
+        copiedToast: "Address copied to clipboard",
+        copiedBtn: "Copied",
+        footerCopy: "TwinCast Radio Suite Pro © 2026 — Open-source software under the MIT License",
+        tierNotes: { 5: "Supports quick bugfixes", 15: "Keeps CI/CD & infrastructure running", 50: "Funds new drivers & codecs", 0: "Choose any custom amount" }
+      }
+    };
+
+    let currentLang = "es";
+    let currentTier = 15;
     let demoMode = "normal";
+
+    function updatePaypalText() {
+      const url = currentTier > 0 ? `https://paypal.me/xtrematelco/${currentTier}` : "https://paypal.me/xtrematelco";
+      document.getElementById("ppDisplay").textContent = url;
+      const link = document.getElementById("ppLink");
+      link.href = url;
+      if (currentLang === "en") {
+        link.textContent = currentTier > 0 ? `Donate $${currentTier} USD via PayPal` : "Donate Custom Amount via PayPal";
+      } else {
+        link.textContent = currentTier > 0 ? `Donar $${currentTier} USD vía PayPal` : "Donar Monto Libre vía PayPal";
+      }
+      document.getElementById("tierNote").textContent = i18n[currentLang].tierNotes[currentTier];
+    }
+
+    function setLang(lang) {
+      if (!i18n[lang]) return;
+      currentLang = lang;
+      localStorage.setItem("twincast_lang", lang);
+      document.documentElement.lang = lang;
+      document.title = i18n[lang]._title;
+      document.getElementById("btnEs").classList.toggle("active", lang === "es");
+      document.getElementById("btnEn").classList.toggle("active", lang === "en");
+
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (i18n[lang][k]) el.textContent = i18n[lang][k];
+      });
+      document.querySelectorAll("[data-i18n-html]").forEach(el => {
+        const k = el.getAttribute("data-i18n-html");
+        if (i18n[lang][k]) el.innerHTML = i18n[lang][k];
+      });
+      updatePaypalText();
+    }
+
+    function setTier(amt, btn) {
+      currentTier = amt;
+      document.querySelectorAll(".tier-btn").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      updatePaypalText();
+    }
+
     function setDemoMode(mode, btn) {
       demoMode = mode;
       document.querySelectorAll(".cw-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       const lbl = document.getElementById("demoState");
       const db = document.getElementById("demoDb");
+      lbl.classList.toggle("pfl", mode === "pfl");
       if (mode === "segue") {
         lbl.textContent = "CROSSFADE 2-DECKS • 1.2s";
         db.textContent = "Peak: -2.1 dB • RMS: -11.4 dB";
       } else if (mode === "cart") {
-        lbl.textContent = "CARTUCHERA + AIR MIX";
+        lbl.textContent = "CARTWALL + AIR MIX";
         db.textContent = "Peak: -1.4 dB • RMS: -10.2 dB";
+      } else if (mode === "pfl") {
+        lbl.textContent = "PFL ISOLATED BUS (CUE)";
+        db.textContent = "PFL: -6.8 dB • AIR: -3.2 dB";
       } else {
-        lbl.textContent = "EN AIRE • 44.1 kHz";
+        lbl.textContent = "ON AIR • AUTO";
         db.textContent = "Peak: -3.2 dB • RMS: -14.0 dB";
       }
     }
@@ -286,7 +662,7 @@ ctest --test-dir build --output-on-failure</code></pre>
           heights[i] += (target - heights[i]) * 0.24;
           const bh = Math.max(4, heights[i] * (c.height - 10));
           const grad = ctx.createLinearGradient(0, c.height - bh, 0, c.height);
-          grad.addColorStop(0, i > 26 ? "#A78BFA" : "#22D3EE");
+          grad.addColorStop(0, demoMode === "pfl" ? "#F59E0B" : (i > 26 ? "#A78BFA" : "#22D3EE"));
           grad.addColorStop(1, "#8B5CF6");
           ctx.fillStyle = grad;
           ctx.fillRect(i * bw + 2, c.height - bh, Math.max(4, bw - 4), bh);
@@ -303,17 +679,6 @@ ctest --test-dir build --output-on-failure</code></pre>
       btn.classList.add("active");
     }
 
-    function setTier(amt, note, btn) {
-      document.querySelectorAll(".tier-btn").forEach(p => p.classList.remove("active"));
-      btn.classList.add("active");
-      document.getElementById("tierNote").textContent = note;
-      const url = amt > 0 ? `https://paypal.me/xtrematelco/${amt}` : "https://paypal.me/xtrematelco";
-      document.getElementById("ppDisplay").textContent = url;
-      const link = document.getElementById("ppLink");
-      link.href = url;
-      link.textContent = amt > 0 ? `Donar $${amt} USD vía PayPal` : "Donar Monto Libre vía PayPal";
-    }
-
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
@@ -323,20 +688,20 @@ ctest --test-dir build --output-on-failure</code></pre>
     }
 
     function copyWallet(id, net, btn) {
-      const txt = document.getElementById(id).textContent;
+      const txt = document.getElementById(id).textContent.trim();
       navigator.clipboard.writeText(txt).then(() => {
         const orig = btn.innerHTML;
         btn.classList.add("copied");
-        btn.textContent = `Dirección ${net} copiada`;
-        showToast(`Dirección ${net} copiada al portapapeles`);
+        btn.textContent = `${i18n[currentLang].copiedBtn} (${net})`;
+        showToast(`${net}: ${i18n[currentLang].copiedToast}`);
         setTimeout(() => { btn.classList.remove("copied"); btn.innerHTML = orig; }, 2000);
       });
     }
 
-    const obs = new IntersectionObserver((entries) => {
-      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add("visible"); });
-    }, { threshold: 0.12 });
-    document.querySelectorAll(".reveal").forEach(el => obs.observe(el));
+    const urlLang = new URLSearchParams(window.location.search).get("lang");
+    const saved = localStorage.getItem("twincast_lang");
+    const autoLang = urlLang || saved || (navigator.language && navigator.language.startsWith("en") ? "en" : "es");
+    setLang(autoLang === "en" ? "en" : "es");
   </script>
 </body>
 </html>
